@@ -1,0 +1,171 @@
+using System.Collections.Generic;
+
+namespace PCG.Core
+{
+    public enum Tile : byte { Empty = 0, Floor = 1, Corridor = 2, Wall = 3 }
+
+    public enum RoomType { Normal, Start, Boss, Treasure }
+
+    public enum SpawnKind { Enemy, Reward, Exit }
+
+    public struct Cell
+    {
+        public int X, Y;
+        public Cell(int x, int y) { X = x; Y = y; }
+        public override string ToString() { return "(" + X + "," + Y + ")"; }
+    }
+
+    public class Room
+    {
+        public int Id;
+        public int X, Y, W, H;          // sol-alt köşe + boyut (grid hücresi)
+        public RoomType Type = RoomType.Normal;
+        public int Depth;               // Start odasına oda-grafı üzerinde BFS uzaklığı
+        public float Difficulty;        // 0..1, Depth / maxDepth
+        public readonly List<int> Neighbors = new List<int>();
+
+        public Cell Center { get { return new Cell(X + W / 2, Y + H / 2); } }
+
+        public bool Overlaps(Room o, int padding)
+        {
+            return X - padding < o.X + o.W && X + W + padding > o.X &&
+                   Y - padding < o.Y + o.H && Y + H + padding > o.Y;
+        }
+    }
+
+    public struct Edge
+    {
+        public int A, B;
+        public int Length;
+        public Edge(int a, int b, int len) { A = a; B = b; Length = len; }
+    }
+
+    public struct SpawnPoint
+    {
+        public SpawnKind Kind;
+        public Cell Cell;
+        public int RoomId;
+        public int Tier;                // düşman/ödül seviyesi (zorlukla artar)
+    }
+
+    [System.Serializable]
+    public class GeneratorConfig
+    {
+        public int Width = 64;
+        public int Height = 64;
+        public int MaxRooms = 12;
+        public int MinRooms = 6;
+        public int RoomAttempts = 80;
+        public int MinRoomSize = 5;
+        public int MaxRoomSize = 11;
+        public int RoomPadding = 2;
+        public float ExtraEdgeChance = 0.15f;   // MST'ye geri eklenen kenar oranı => döngüler
+        public int TreasureRooms = 2;
+        public int MaxGenerationRetries = 10;
+
+        // Zorluk / popülasyon
+        public float EnemyBase = 0f;
+        public float EnemyPerDifficulty = 2.5f; // en derin oda ~ base + bu kadar düşman
+        public int MinEnemyDistanceFromStart = 6;
+    }
+
+    public class ValidationReport
+    {
+        public bool IsValid { get { return Errors.Count == 0; } }
+        public readonly List<string> Errors = new List<string>();
+    }
+
+    public class DungeonMetrics
+    {
+        public int RoomCount;
+        public int EdgeCount;
+        public int LoopCount;           // Edge - (Room - 1)
+        public int CriticalPathRooms;   // Start -> Boss oda sayısı
+        public int CriticalPathCells;   // Start -> Boss hücre mesafesi (BFS)
+        public float DeadEndRatio;      // derecesi 1 olan odaların oranı
+        public float FloorCoverage;     // yürünebilir hücre / toplam hücre
+        public int Attempts;            // kaçıncı denemede geçerli harita bulundu
+        public double GenerationMs;
+
+        public override string ToString()
+        {
+            return string.Format(
+                "Rooms={0} Edges={1} Loops={2} CritPath={3} rooms/{4} cells DeadEnd={5:P0} Coverage={6:P1} Attempts={7} Time={8:F2}ms",
+                RoomCount, EdgeCount, LoopCount, CriticalPathRooms, CriticalPathCells,
+                DeadEndRatio, FloorCoverage, Attempts, GenerationMs);
+        }
+    }
+
+    public class Dungeon
+    {
+        public ulong Seed;
+        public int Width, Height;
+        public Tile[,] Tiles;
+        public readonly List<Room> Rooms = new List<Room>();
+        public readonly List<Edge> Edges = new List<Edge>();
+        public readonly List<SpawnPoint> Spawns = new List<SpawnPoint>();
+        public int StartRoomId = -1, BossRoomId = -1;
+        public ValidationReport Validation;
+        public DungeonMetrics Metrics;
+
+        public Dungeon(int w, int h) { Width = w; Height = h; Tiles = new Tile[w, h]; }
+
+        public bool InBounds(int x, int y) { return x >= 0 && y >= 0 && x < Width && y < Height; }
+
+        public bool IsWalkable(int x, int y)
+        {
+            if (!InBounds(x, y)) return false;
+            Tile t = Tiles[x, y];
+            return t == Tile.Floor || t == Tile.Corridor;
+        }
+
+        public Room StartRoom { get { return StartRoomId >= 0 ? Rooms[StartRoomId] : null; } }
+        public Room BossRoom { get { return BossRoomId >= 0 ? Rooms[BossRoomId] : null; } }
+
+        /// <summary>Debug için ASCII çıktı. # duvar, . zemin, , koridor, S/B/T oda merkezleri, e düşman, $ ödül.</summary>
+        public string ToAscii()
+        {
+            char[,] c = new char[Width, Height];
+            for (int x = 0; x < Width; x++)
+                for (int y = 0; y < Height; y++)
+                {
+                    switch (Tiles[x, y])
+                    {
+                        case Tile.Floor: c[x, y] = '.'; break;
+                        case Tile.Corridor: c[x, y] = ','; break;
+                        case Tile.Wall: c[x, y] = '#'; break;
+                        default: c[x, y] = ' '; break;
+                    }
+                }
+            foreach (var s in Spawns)
+                c[s.Cell.X, s.Cell.Y] = s.Kind == SpawnKind.Enemy ? 'e' : s.Kind == SpawnKind.Reward ? '$' : 'X';
+            foreach (var r in Rooms)
+            {
+                var m = r.Center;
+                if (r.Type == RoomType.Start) c[m.X, m.Y] = 'S';
+                else if (r.Type == RoomType.Boss) c[m.X, m.Y] = 'B';
+                else if (r.Type == RoomType.Treasure) c[m.X, m.Y] = 'T';
+            }
+            var sb = new System.Text.StringBuilder();
+            for (int y = Height - 1; y >= 0; y--)
+            {
+                for (int x = 0; x < Width; x++) sb.Append(c[x, y]);
+                sb.Append('\n');
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>Determinizm testi için haritanın parmak izi.</summary>
+        public ulong ContentHash()
+        {
+            ulong h = 14695981039346656037UL;
+            for (int x = 0; x < Width; x++)
+                for (int y = 0; y < Height; y++) { h ^= (byte)Tiles[x, y]; h *= 1099511628211UL; }
+            foreach (var s in Spawns)
+            {
+                h ^= (ulong)((s.Cell.X << 16) | (s.Cell.Y << 4) | (int)s.Kind); h *= 1099511628211UL;
+            }
+            return h;
+        }
+    }
+}

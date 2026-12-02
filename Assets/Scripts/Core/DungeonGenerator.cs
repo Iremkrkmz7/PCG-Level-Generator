@@ -1,0 +1,270 @@
+using System.Collections.Generic;
+using System.Diagnostics;
+
+namespace PCG.Core
+{
+    /// <summary>
+    /// Aşamalı zindan üreticisi:
+    ///   1) PlaceRooms      – çakışmayan rastgele odalar
+    ///   2) ConnectRooms    – MST (Prim) + ekstra kenarlar (döngüler)
+    ///   3) Carve           – odaları ve L-koridorları grid'e işle
+    ///   4) AssignRoomTypes – BFS derinliği; Start / Boss / Treasure kuralları
+    ///   5) BuildWalls      – zemine komşu boş hücreler duvar olur
+    ///   6) Populate        – derinliğe göre düşman bütçesi, ödüller, çıkış
+    ///   7) Validate        – erişilebilirlik ve kural kontrolleri
+    /// Geçersiz harita çıkarsa aynı seed'den türetilmiş yeni bir denemeyle tekrar dener.
+    /// </summary>
+    public class DungeonGenerator
+    {
+        private readonly GeneratorConfig _cfg;
+
+        public DungeonGenerator(GeneratorConfig cfg) { _cfg = cfg; }
+
+        public Dungeon Generate(ulong seed)
+        {
+            var sw = Stopwatch.StartNew();
+            var root = new Rng(seed);
+            Dungeon last = null;
+
+            for (int attempt = 0; attempt < _cfg.MaxGenerationRetries; attempt++)
+            {
+                var attemptRng = root.Fork("attempt" + attempt);
+                var d = GenerateOnce(seed, attemptRng);
+                d.Validation = DungeonValidator.Validate(d, _cfg);
+                last = d;
+                if (d.Validation.IsValid)
+                {
+                    sw.Stop();
+                    d.Metrics = DungeonAnalyzer.Compute(d);
+                    d.Metrics.Attempts = attempt + 1;
+                    d.Metrics.GenerationMs = sw.Elapsed.TotalMilliseconds;
+                    return d;
+                }
+            }
+
+            sw.Stop();
+            last.Metrics = DungeonAnalyzer.Compute(last);
+            last.Metrics.Attempts = _cfg.MaxGenerationRetries;
+            last.Metrics.GenerationMs = sw.Elapsed.TotalMilliseconds;
+            return last; // Validation.IsValid == false; çağıran taraf karar verir
+        }
+
+        private Dungeon GenerateOnce(ulong seed, Rng rng)
+        {
+            var d = new Dungeon(_cfg.Width, _cfg.Height) { Seed = seed };
+
+            PlaceRooms(d, rng.Fork("rooms"));
+            if (d.Rooms.Count < 2) return d;
+            ConnectRooms(d, rng.Fork("edges"));
+            Carve(d, rng.Fork("carve"));
+            AssignRoomTypes(d, rng.Fork("types"));
+            BuildWalls(d);
+            Populate(d, rng.Fork("population"));
+            return d;
+        }
+
+        // ---------- 1) Oda yerleştirme ----------
+        private void PlaceRooms(Dungeon d, Rng rng)
+        {
+            for (int i = 0; i < _cfg.RoomAttempts && d.Rooms.Count < _cfg.MaxRooms; i++)
+            {
+                int w = rng.Range(_cfg.MinRoomSize, _cfg.MaxRoomSize + 1);
+                int h = rng.Range(_cfg.MinRoomSize, _cfg.MaxRoomSize + 1);
+                // kenarlarda duvar için 1 hücre boşluk bırak
+                int x = rng.Range(1, d.Width - w - 1);
+                int y = rng.Range(1, d.Height - h - 1);
+                var r = new Room { X = x, Y = y, W = w, H = h };
+
+                bool ok = true;
+                foreach (var o in d.Rooms)
+                    if (r.Overlaps(o, _cfg.RoomPadding)) { ok = false; break; }
+                if (!ok) continue;
+
+                r.Id = d.Rooms.Count;
+                d.Rooms.Add(r);
+            }
+        }
+
+        // ---------- 2) Bağlantı: MST + döngüler ----------
+        private void ConnectRooms(Dungeon d, Rng rng)
+        {
+            int n = d.Rooms.Count;
+            var all = new List<Edge>();
+            for (int a = 0; a < n; a++)
+                for (int b = a + 1; b < n; b++)
+                    all.Add(new Edge(a, b, Manhattan(d.Rooms[a].Center, d.Rooms[b].Center)));
+
+            // Prim: her adımda ağaca en kısa kenarla yeni oda ekle
+            var inTree = new bool[n];
+            inTree[0] = true;
+            var used = new HashSet<long>();
+            for (int k = 1; k < n; k++)
+            {
+                int best = -1;
+                for (int i = 0; i < all.Count; i++)
+                {
+                    var e = all[i];
+                    if (inTree[e.A] == inTree[e.B]) continue;
+                    if (best < 0 || e.Length < all[best].Length) best = i;
+                }
+                var chosen = all[best];
+                inTree[chosen.A] = inTree[chosen.B] = true;
+                AddEdge(d, chosen, used);
+            }
+
+            // Döngüler: kısa kenarlardan bazılarını geri ekle (ağaç hissini kırar)
+            all.Sort((p, q) => p.Length.CompareTo(q.Length));
+            int maxLen = all[all.Count - 1].Length;
+            foreach (var e in all)
+            {
+                if (used.Contains(Key(e.A, e.B))) continue;
+                if (e.Length > maxLen / 2) break;              // çok uzun koridorlardan kaçın
+                if (rng.Chance(_cfg.ExtraEdgeChance)) AddEdge(d, e, used);
+            }
+        }
+
+        private static long Key(int a, int b) { return a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a; }
+
+        private static void AddEdge(Dungeon d, Edge e, HashSet<long> used)
+        {
+            used.Add(Key(e.A, e.B));
+            d.Edges.Add(e);
+            d.Rooms[e.A].Neighbors.Add(e.B);
+            d.Rooms[e.B].Neighbors.Add(e.A);
+        }
+
+        // ---------- 3) Grid'e işleme ----------
+        private void Carve(Dungeon d, Rng rng)
+        {
+            foreach (var r in d.Rooms)
+                for (int x = r.X; x < r.X + r.W; x++)
+                    for (int y = r.Y; y < r.Y + r.H; y++)
+                        d.Tiles[x, y] = Tile.Floor;
+
+            foreach (var e in d.Edges)
+            {
+                Cell a = d.Rooms[e.A].Center, b = d.Rooms[e.B].Center;
+                if (rng.Chance(0.5f)) { CarveH(d, a.X, b.X, a.Y); CarveV(d, a.Y, b.Y, b.X); }
+                else { CarveV(d, a.Y, b.Y, a.X); CarveH(d, a.X, b.X, b.Y); }
+            }
+        }
+
+        private static void CarveH(Dungeon d, int x0, int x1, int y)
+        {
+            for (int x = System.Math.Min(x0, x1); x <= System.Math.Max(x0, x1); x++)
+                if (d.Tiles[x, y] == Tile.Empty) d.Tiles[x, y] = Tile.Corridor;
+        }
+
+        private static void CarveV(Dungeon d, int y0, int y1, int x)
+        {
+            for (int y = System.Math.Min(y0, y1); y <= System.Math.Max(y0, y1); y++)
+                if (d.Tiles[x, y] == Tile.Empty) d.Tiles[x, y] = Tile.Corridor;
+        }
+
+        // ---------- 4) Oda tipleri (kurallar) ----------
+        private void AssignRoomTypes(Dungeon d, Rng rng)
+        {
+            // Kural: Start bir çıkmaz uç (derece 1) olsun ki geri dönüş hissi olmasın; yoksa rastgele.
+            var leaves = d.Rooms.FindAll(r => r.Neighbors.Count == 1);
+            var start = leaves.Count > 0 ? leaves[rng.Range(0, leaves.Count)] : d.Rooms[rng.Range(0, d.Rooms.Count)];
+            start.Type = RoomType.Start;
+            d.StartRoomId = start.Id;
+
+            // BFS ile her odanın Start'a uzaklığı
+            foreach (var r in d.Rooms) r.Depth = -1;
+            var q = new Queue<int>();
+            start.Depth = 0; q.Enqueue(start.Id);
+            int maxDepth = 0;
+            while (q.Count > 0)
+            {
+                var cur = d.Rooms[q.Dequeue()];
+                foreach (int nb in cur.Neighbors)
+                {
+                    var r = d.Rooms[nb];
+                    if (r.Depth >= 0) continue;
+                    r.Depth = cur.Depth + 1;
+                    if (r.Depth > maxDepth) maxDepth = r.Depth;
+                    q.Enqueue(nb);
+                }
+            }
+            foreach (var r in d.Rooms) r.Difficulty = maxDepth == 0 ? 0f : (float)r.Depth / maxDepth;
+
+            // Kural: Boss en derin oda
+            Room boss = null;
+            foreach (var r in d.Rooms)
+                if (r != start && (boss == null || r.Depth > boss.Depth)) boss = r;
+            boss.Type = RoomType.Boss;
+            d.BossRoomId = boss.Id;
+
+            // Kural: Treasure odaları Start/Boss olmayan çıkmaz uçlar; derin olan önce
+            var candidates = d.Rooms.FindAll(r => r.Type == RoomType.Normal && r.Neighbors.Count == 1);
+            candidates.Sort((a, b) => b.Depth.CompareTo(a.Depth));
+            for (int i = 0; i < candidates.Count && i < _cfg.TreasureRooms; i++)
+                candidates[i].Type = RoomType.Treasure;
+        }
+
+        // ---------- 5) Duvarlar ----------
+        private static void BuildWalls(Dungeon d)
+        {
+            for (int x = 0; x < d.Width; x++)
+                for (int y = 0; y < d.Height; y++)
+                {
+                    if (d.Tiles[x, y] != Tile.Empty) continue;
+                    for (int dx = -1; dx <= 1; dx++)
+                        for (int dy = -1; dy <= 1; dy++)
+                            if (d.IsWalkable(x + dx, y + dy)) { d.Tiles[x, y] = Tile.Wall; goto next; }
+                    next:;
+                }
+        }
+
+        // ---------- 6) Popülasyon ----------
+        private void Populate(Dungeon d, Rng rng)
+        {
+            var start = d.StartRoom.Center;
+            foreach (var r in d.Rooms)
+            {
+                var taken = new HashSet<long>();
+                int tier = 1 + (int)(r.Difficulty * 3f);   // 1..4
+
+                if (r.Type == RoomType.Boss)
+                {
+                    d.Spawns.Add(new SpawnPoint { Kind = SpawnKind.Exit, Cell = r.Center, RoomId = r.Id });
+                    taken.Add(Key(r.Center.X, r.Center.Y));
+                }
+
+                if (r.Type == RoomType.Treasure || r.Type == RoomType.Boss)
+                {
+                    Cell c;
+                    if (TryRandomInterior(r, rng, taken, out c))
+                        d.Spawns.Add(new SpawnPoint { Kind = SpawnKind.Reward, Cell = c, RoomId = r.Id, Tier = tier });
+                }
+
+                if (r.Type == RoomType.Start) continue;   // Kural: başlangıç odası güvenli
+
+                int budget = (int)System.Math.Round(_cfg.EnemyBase + r.Difficulty * _cfg.EnemyPerDifficulty);
+                for (int i = 0; i < budget; i++)
+                {
+                    Cell c;
+                    if (!TryRandomInterior(r, rng, taken, out c)) break;
+                    if (Manhattan(c, start) < _cfg.MinEnemyDistanceFromStart) continue;
+                    d.Spawns.Add(new SpawnPoint { Kind = SpawnKind.Enemy, Cell = c, RoomId = r.Id, Tier = tier });
+                }
+            }
+        }
+
+        /// <summary>Oda içinde, kenara yapışık olmayan, boş bir hücre seçer.</summary>
+        private static bool TryRandomInterior(Room r, Rng rng, HashSet<long> taken, out Cell cell)
+        {
+            for (int t = 0; t < 20; t++)
+            {
+                int x = rng.Range(r.X + 1, r.X + r.W - 1);
+                int y = rng.Range(r.Y + 1, r.Y + r.H - 1);
+                if (taken.Add(Key(x, y))) { cell = new Cell(x, y); return true; }
+            }
+            cell = default(Cell);
+            return false;
+        }
+
+        internal static int Manhattan(Cell a, Cell b) { return System.Math.Abs(a.X - b.X) + System.Math.Abs(a.Y - b.Y); }
+    }
+}
