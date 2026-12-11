@@ -1,0 +1,262 @@
+using System.Text;
+using PCG.Core;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+/// <summary>
+/// F1 ile açılıp kapanan çalışma anı kontrol paneli (docs/PLAN.md, Aşama 1).
+/// Seed girişi, metrikler, doğrulama sonucu ve doğuş güvenliği ölçümü.
+///
+/// Tamamı koddan kurulur: sahnede hiçbir prefab/bağlantı gerektirmez, kendi
+/// Canvas'ını ve (yoksa) EventSystem'ini oluşturur. Böylece sahne yeniden
+/// kurulduğunda ya da başka bir sahneye taşındığında bozulmaz.
+///
+/// Üretim mantığına dokunmaz: yalnızca LevelManager'ın açık API'sini çağırır.
+/// </summary>
+public class DungeonDebugUI : MonoBehaviour
+{
+    [Tooltip("Paneli açıp kapatan tuş")]
+    public KeyCode toggleKey = KeyCode.F1;
+
+    [Tooltip("Boş bırakılırsa LevelManager.Instance kullanılır")]
+    public LevelManager level;
+
+    [Tooltip("Panel açılışta görünür olsun mu")]
+    public bool visibleOnStart = true;
+
+    [Tooltip("Yüksek DPI ekranda panel küçük kalıyorsa büyüt (1 = piksel birebir, en net)")]
+    public float uiScale = 1f;
+
+    private GameObject canvasObject;
+    private GameObject panel;
+    private InputField seedField;
+    private Text headerText, metricsText, validationText;
+
+    private static readonly Color Ok = new Color(0.45f, 0.95f, 0.5f);
+    private static readonly Color Bad = new Color(1f, 0.45f, 0.45f);
+    private static readonly Color Dim = new Color(0.90f, 0.92f, 0.95f);
+
+    void Start()
+    {
+        EnsureEventSystem();
+        Build();
+        panel.SetActive(visibleOnStart);
+    }
+
+    void Update()
+    {
+        if (Input.GetKeyDown(toggleKey)) panel.SetActive(!panel.activeSelf);
+        if (panel.activeSelf) Refresh();
+    }
+
+    LevelManager Level
+    {
+        get { return level != null ? level : LevelManager.Instance; }
+    }
+
+    // ---------- her karede tazelenen kısım ----------
+
+    void Refresh()
+    {
+        LevelManager lm = Level;
+        if (lm == null || lm.builder == null) { headerText.text = "LevelManager yok"; return; }
+
+        Dungeon d = lm.builder.Current;
+        headerText.text = "Level " + (lm.CurrentLevel + 1) + " / " + lm.levelCount +
+                          "\nRun seed: " + lm.RunSeed +
+                          "\nToplanan ödül: " + lm.CoinsCollected;
+
+        if (d == null) { metricsText.text = "(harita yok)"; validationText.text = ""; return; }
+
+        DungeonMetrics m = d.Metrics;
+        StringBuilder sb = new StringBuilder();
+        sb.Append("Harita       ").Append(d.Width).Append(" x ").Append(d.Height).Append('\n');
+        sb.Append("Oda          ").Append(m.RoomCount).Append('\n');
+        sb.Append("Kenar        ").Append(m.EdgeCount).Append('\n');
+        sb.Append("Döngü        ").Append(m.LoopCount).Append('\n');
+        sb.Append("Kritik yol   ").Append(m.CriticalPathRooms).Append(" oda / ")
+          .Append(m.CriticalPathCells).Append(" hücre\n");
+        sb.Append("Çıkmaz oran  ").Append(m.DeadEndRatio.ToString("P0")).Append('\n');
+        sb.Append("Kaplama      ").Append(m.FloorCoverage.ToString("P1")).Append('\n');
+        sb.Append("Deneme       ").Append(m.Attempts).Append('\n');
+        sb.Append("Üretim       ").Append(m.GenerationMs.ToString("F2")).Append(" ms\n");
+
+        // Doğuş güvenliği: "hemen ölüyorum" sorununu Console'a log basmadan görmek için
+        float near = lm.builder.NearestEnemyAtSpawn;
+        sb.Append("En yakın düşman (doğuşta)  ")
+          .Append(near < 0f ? "düşman yok" : near.ToString("F2") + " birim");
+        metricsText.text = sb.ToString();
+
+        bool valid = d.Validation != null && d.Validation.IsValid;
+        validationText.color = valid ? Ok : Bad;
+        validationText.text = valid
+            ? "VALID"
+            : "GEÇERSİZ\n" + string.Join("\n", d.Validation.Errors.ToArray());
+    }
+
+    // ---------- arayüzü koddan kur ----------
+
+    void Build()
+    {
+        Canvas canvas = MakeCanvas();
+
+        panel = MakeBox(canvas.transform, new Vector2(16f, -16f), new Vector2(380f, 470f),
+                        new Color(0.06f, 0.07f, 0.10f, 0.97f));
+
+        float y = -12f;
+        y = AddTitle(panel.transform, y, "PCG — Kontrol Paneli   (" + toggleKey + ")");
+        headerText = AddLabel(panel.transform, ref y, 66f, Dim);
+
+        y -= 4f;
+        seedField = AddInput(panel.transform, ref y);
+        y = AddButton(panel.transform, y, "Bu seed'i tekrar üret", OnApplySeed);
+        y = AddButton(panel.transform, y, "Yeni harita (rastgele seed)", OnRandomSeed);
+
+        y -= 6f;
+        metricsText = AddLabel(panel.transform, ref y, 215f, Dim);
+        validationText = AddLabel(panel.transform, ref y, 60f, Ok);
+    }
+
+    void OnApplySeed()
+    {
+        if (Level != null) Level.ApplySeed(seedField.text);
+    }
+
+    void OnRandomSeed()
+    {
+        if (Level == null) return;
+        Level.NewRandomSeed();
+        seedField.text = "";              // kutu artık run seed'i temsil etmiyor
+    }
+
+    Canvas MakeCanvas()
+    {
+        // ScreenSpaceOverlay canvas KÖK obje olmalı: başka bir objenin altına
+        // konursa ebeveynin ölçeği tüm panele sinip yazıyı bulanıklaştırır.
+        GameObject go = new GameObject("PCG_DebugCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+        canvasObject = go;
+
+        Canvas c = go.GetComponent<Canvas>();
+        c.renderMode = RenderMode.ScreenSpaceOverlay;
+        c.sortingOrder = 100;             // oyun UI'ının üstünde kalsın
+
+        // pixelPerfect: UI elemanlarını tam piksel sınırına oturtur. Kapalıyken legacy
+        // Text yarım piksele denk gelip bulanık görünür — uGUI'de bulanıklığın bir numaralı sebebi.
+        c.pixelPerfect = true;
+
+        // ConstantPixelSize: yazı ekran çözünürlüğünden bağımsız, piksel birebir çizilir.
+        // ScaleWithScreenSize'da Game view referanstan küçükse metin küçültülüp bulanıyordu.
+        CanvasScaler s = go.GetComponent<CanvasScaler>();
+        s.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+        s.scaleFactor = Mathf.Max(0.5f, uiScale);
+        return c;
+    }
+
+    void OnDestroy()
+    {
+        // Canvas kök objede duruyor; bu bileşen giderse o da gitsin
+        if (canvasObject != null) Destroy(canvasObject);
+    }
+
+    /// <summary>uGUI butonları ve giriş kutusu EventSystem olmadan hiç tepki vermez.</summary>
+    void EnsureEventSystem()
+    {
+        if (FindFirstObjectByType<EventSystem>() != null) return;
+        new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+    }
+
+    // ---------- küçük uGUI yardımcıları ----------
+
+    static Font BuiltinFont()
+    {
+        Font f = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        if (f == null) f = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        return f;
+    }
+
+    static GameObject MakeBox(Transform parent, Vector2 pos, Vector2 size, Color color)
+    {
+        GameObject go = new GameObject("Panel", typeof(Image));
+        go.transform.SetParent(parent, false);
+        go.GetComponent<Image>().color = color;
+        RectTransform rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);   // sol üst köşeye sabitle
+        rt.pivot = new Vector2(0f, 1f);
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = size;
+        return go;
+    }
+
+    static Text MakeText(Transform parent, float y, float height, int size, Color color, string body)
+    {
+        GameObject go = new GameObject("Text", typeof(Text));
+        go.transform.SetParent(parent, false);
+        Text t = go.GetComponent<Text>();
+        t.font = BuiltinFont();
+        t.fontSize = size;
+        t.color = color;
+        t.text = body;
+        t.alignment = TextAnchor.UpperLeft;
+        t.horizontalOverflow = HorizontalWrapMode.Wrap;
+        t.verticalOverflow = VerticalWrapMode.Overflow;
+        RectTransform rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
+        rt.pivot = new Vector2(0f, 1f);
+        rt.anchoredPosition = new Vector2(12f, y);
+        rt.sizeDelta = new Vector2(356f, height);
+        return t;
+    }
+
+    static float AddTitle(Transform parent, float y, string body)
+    {
+        MakeText(parent, y, 24f, 17, Color.white, body);
+        return y - 30f;
+    }
+
+    static Text AddLabel(Transform parent, ref float y, float height, Color color)
+    {
+        Text t = MakeText(parent, y, height, 15, color, "");
+        y -= height + 6f;
+        return t;
+    }
+
+    InputField AddInput(Transform parent, ref float y)
+    {
+        GameObject box = MakeBox(parent, new Vector2(12f, y), new Vector2(356f, 30f),
+                                 new Color(1f, 1f, 1f, 0.10f));
+        box.name = "SeedInput";
+
+        Text text = MakeText(box.transform, -5f, 22f, 15, Color.white, "");
+        text.supportRichText = false;
+        Text placeholder = MakeText(box.transform, -5f, 22f, 15, new Color(1f, 1f, 1f, 0.35f), "seed (ör. ankara)");
+
+        InputField input = box.AddComponent<InputField>();
+        input.textComponent = text;
+        input.placeholder = placeholder;
+        input.targetGraphic = box.GetComponent<Image>();
+        input.text = Level != null ? Level.seedText : "";
+
+        y -= 36f;
+        return input;
+    }
+
+    float AddButton(Transform parent, float y, string label, UnityEngine.Events.UnityAction onClick)
+    {
+        GameObject box = MakeBox(parent, new Vector2(12f, y), new Vector2(356f, 30f),
+                                 new Color(0.22f, 0.40f, 0.62f, 0.95f));
+        box.name = "Button";
+
+        Text t = MakeText(box.transform, -5f, 22f, 15, Color.white, label);
+        t.alignment = TextAnchor.MiddleCenter;
+        RectTransform trt = t.GetComponent<RectTransform>();
+        trt.anchoredPosition = new Vector2(0f, -3f);
+        trt.sizeDelta = new Vector2(356f, 22f);
+
+        Button b = box.AddComponent<Button>();
+        b.targetGraphic = box.GetComponent<Image>();
+        b.onClick.AddListener(onClick);
+
+        return y - 36f;
+    }
+}

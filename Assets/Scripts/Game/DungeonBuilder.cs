@@ -68,23 +68,26 @@ public class DungeonBuilder : MonoBehaviour
         navSurface.BuildNavMesh();                 // tile'lar oluştuktan SONRA
         PlacePlayer(Current);
         PlaceSpawns(Current);
-        LogNearestEnemy();
+        MeasureNearestEnemy();
         return Current;
     }
 
-    // GEÇİCİ teşhis: hesaptaki güvenli mesafe sahnede gerçekten tutuyor mu (çözülünce silinecek)
-    void LogNearestEnemy()
+    /// <summary>
+    /// Doğuş anında oyuncuya en yakın düşmanın mesafesi; düşman yoksa -1.
+    /// Hesaptaki güvenli mesafenin (CheckSpawnSafety) sahnede gerçekten tuttuğunu
+    /// ölçer — Debug UI bunu gösteriyor, böylece Console'a log basmaya gerek kalmıyor.
+    /// </summary>
+    public float NearestEnemyAtSpawn { get; private set; }
+
+    void MeasureNearestEnemy()
     {
         float best = float.MaxValue;
-        string who = "(düşman yok)";
         foreach (NPC npc in _root.GetComponentsInChildren<NPC>())
         {
             float dist = Vector3.Distance(npc.transform.position, player.transform.position);
-            if (dist < best) { best = dist; who = npc.name + " @ " + npc.transform.position.ToString("F1"); }
+            if (dist < best) best = dist;
         }
-        Debug.Log("[PCG] oyuncu @ " + player.transform.position.ToString("F1") +
-                  " (Start odası merkezi " + Current.StartRoom.Center + ", onNavMesh=" + player.isOnNavMesh + ")" +
-                  " | en yakın düşman " + (best < float.MaxValue ? best.ToString("F2") + " birim: " + who : who), this);
+        NearestEnemyAtSpawn = best < float.MaxValue ? best : -1f;
     }
 
     bool HasRequiredRefs()

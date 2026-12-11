@@ -35,10 +35,30 @@ public class LevelManager : MonoBehaviour
 
     void Start()
     {
-        RunSeed = string.IsNullOrEmpty(seedText)
-            ? (ulong)System.DateTime.Now.Ticks
-            : Rng.HashString(seedText);
+        RunSeed = SeedFrom(seedText);
         StartLevel(0);
+    }
+
+    /// <summary>Seed metnini sayıya çevirir. Boş metin = zamana dayalı rastgele.</summary>
+    static ulong SeedFrom(string text)
+    {
+        return string.IsNullOrEmpty(text) ? (ulong)System.DateTime.Now.Ticks : Rng.HashString(text);
+    }
+
+    /// <summary>Debug UI: kutuya yazılan seed'i uygular ve bulunulan level'ı yeniden üretir.</summary>
+    public void ApplySeed(string text)
+    {
+        seedText = text;
+        RunSeed = SeedFrom(text);
+        StartLevel(CurrentLevel);
+    }
+
+    /// <summary>Debug UI: rastgele yeni run seed ile yeniden üretir.</summary>
+    public void NewRandomSeed()
+    {
+        seedText = "";
+        RunSeed = SeedFrom(null);
+        StartLevel(CurrentLevel);
     }
 
     // Debug tuşları: Time.timeScale = 0 iken de çalışır (Update ölçeklenmez),
