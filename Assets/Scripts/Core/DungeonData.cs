@@ -66,7 +66,12 @@ namespace PCG.Core
         // Zorluk / popülasyon
         public float EnemyBase = 0f;
         public float EnemyPerDifficulty = 2.5f; // en derin oda ~ base + bu kadar düşman
-        public int MinEnemyDistanceFromStart = 6;
+        public float EnemyDetectionBase = 4f;   // düşmanın görüş menzili = bu + Tier (Tier 1..4)
+
+        // Başlangıç hücresine Manhattan uzaklık. Öklid karşılığı en kötü durumda bunun 1/√2'si;
+        // en büyük görüş menzilinden (EnemyDetectionBase + 4) BÜYÜK olmalı, yoksa oyuncu
+        // doğduğu anda görülür ve kaçamadan ölür. 12 → 8.49 birim > 8.
+        public int MinEnemyDistanceFromStart = 12;
     }
 
     public class ValidationReport

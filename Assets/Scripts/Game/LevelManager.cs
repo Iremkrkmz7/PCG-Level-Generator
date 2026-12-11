@@ -17,6 +17,12 @@ public class LevelManager : MonoBehaviour
     public int levelCount = 4;
     public GeneratorConfig baseConfig = new GeneratorConfig();
 
+    [Header("Debug tuşları")]
+    [Tooltip("Çıkışa gitmeden sonraki level'a atla")]
+    public KeyCode nextLevelKey = KeyCode.N;
+    [Tooltip("Bu level'ı aynı seed'le yeniden üret")]
+    public KeyCode restartLevelKey = KeyCode.R;
+
     public int CurrentLevel { get; private set; }
     public ulong RunSeed { get; private set; }
     public int CoinsCollected { get; private set; }
@@ -35,11 +41,23 @@ public class LevelManager : MonoBehaviour
         StartLevel(0);
     }
 
+    // Debug tuşları: Time.timeScale = 0 iken de çalışır (Update ölçeklenmez),
+    // yani Game Over ekranında da sonraki level'a geçebilirsin.
+    void Update()
+    {
+        if (Input.GetKeyDown(nextLevelKey)) StartLevel(CurrentLevel + 1);
+        else if (Input.GetKeyDown(restartLevelKey)) RestartLevel();
+    }
+
     public void StartLevel(int level)
     {
         if (level >= levelCount) { Win(); return; }
         CurrentLevel = level;
         Time.timeScale = 1f;
+
+        // Önceki level'dan kalan yazılar açık kalmasın (tuşla Game Over'dan çıkılabilsin)
+        if (winText != null) winText.SetActive(false);
+        if (builder != null && builder.gameOverText != null) builder.gameOverText.SetActive(false);
 
         // Her level'in seed'i run seed'inden türetilir => tüm koşu tekrarlanabilir
         ulong levelSeed = new Rng(RunSeed).Fork("level" + level).NextULong();

@@ -62,6 +62,12 @@ public class NPC : MonoBehaviour
                 break;
             case NPCState.Attack:
                 agent.isStopped = true;
+                // GEÇİCİ teşhis: oyuncu neden hemen ölüyor (çözülünce silinecek)
+                Debug.Log("[PCG] Game Over: " + name + " @ " + transform.position.ToString("F1") +
+                          ", oyuncu @ " + player.position.ToString("F1") +
+                          ", mesafe=" + Vector3.Distance(transform.position, player.position).ToString("F2") +
+                          ", menzil=" + detectionRange.ToString("F1") +
+                          ", Play'den beri " + Time.timeSinceLevelLoad.ToString("F1") + " sn", this);
                 if (gameOverText != null) gameOverText.SetActive(true);
                 Time.timeScale = 0f;
                 break;

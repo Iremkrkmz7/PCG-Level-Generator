@@ -6,11 +6,14 @@ Her aşamanın sonunda portföy için bir ekran/GIF çıkmalı.
 ---
 
 ## Aşama 0 — Kurulum ve v1 temizliği
-- [x] Tüm Unity projesini repoya koy (Assets, Packages, ProjectSettings) + Unity `.gitignore`. *(commit hazır, push bekliyor)*
+- [x] Tüm Unity projesini repoya koy (Assets, Packages, ProjectSettings) + Unity `.gitignore`.
 - [x] AI Navigation paketi (`com.unity.ai.navigation`) — 2.0.14 zaten kurulu.
 - [x] Eski `LevelGenerator.cs` / `LevelData.cs` kaldır; `Assets/Scripts` v2 dosyalarını yerleştir. *(kök `Coin.cs`/`Player.cs` de silindi, `NPC.cs` Game/ altına taşındı)*
-- [ ] Sahne kurulumu: `Dungeon` objesi (DungeonBuilder + NavMeshSurface), `GameManager` (LevelManager), prefablar (floor, wall, exit, coin, enemy). *(tek tik: Tools > PCG > Sahneyi Kur; elle rehber: `docs/SAHNE-KURULUMU.md`)*
-- [ ] Play → harita oluşuyor, oyuncu Start odasında, çıkış Boss odasında, sonraki level'a geçiş çalışıyor.
+- [x] Sahne kurulumu: `Dungeon` objesi (DungeonBuilder + NavMeshSurface), `GameManager` (LevelManager), prefablar (floor, wall, exit, coin, enemy). *(tek tık: Tools > PCG > Sahneyi Kur; elle rehber: `docs/SAHNE-KURULUMU.md`)*
+- [x] Play → harita oluşuyor, oyuncu Start odasında, 4 level sırayla yükleniyor.
+      *(Console'dan doğrulandı: 4 ardışık `valid=True`, oda sayısı 14→16→18→20 büyüyor.)*
+- [ ] Oynanış doğrulaması eksik: tıkla-yürü, coin toplama, Game Over akışı
+      el ile teyit edilmedi — oyuncu başlangıçta ölüyor (aşağıdaki bilinen sorun).
 
 **Kabul:** Play'de 4 level oynanabiliyor; Console'da seed + metrikler.
 
@@ -69,4 +72,12 @@ Core testleri: determinizm OK, çeşitlilik OK, 1000 seed'de invalid=0 (avg 0.59
 ## Bilinen sorunlar (v2 başlangıcı)
 - Hazine odası her haritada çıkmıyor (ortalama 0.7–1.5) → Aşama 2'de çözülecek.
 - L-koridorlar bazen yan yana paralel gidiyor → Aşama 1 A* koridor.
-- Unity tarafı (Game/) Unity Editor'da henüz çalıştırılmadı. Unity 6000.3.25f1 assembly'lerine karşı dotnet ile derlendi: 0 hata/0 uyarı. Sahne kurulumu + Play doğrulaması kaldı.
+- **Oyuncu çok çabuk ölüyor.** Başlangıç odası artık görüş menzilinin dışında
+  (`MinEnemyDistanceFromStart = 12` > en büyük menzil 8, `CheckSpawnSafety` doğruluyor),
+  ama oyuncu yine hızlı ölüyor. Muhtemel sebep bug değil denge: haritada ~24 düşman,
+  görüş menzili 5–8 birim ve **can sistemi yok** — tek dokunuş Game Over (v1'den geliyor).
+  `NPC.cs` ve `DungeonBuilder.cs` içinde `GEÇİCİ teşhis` işaretli iki log bunu ölçmek için
+  duruyor; sebep netleşince silinecek. Geçici çözüm: `Base Config > Enemy Per Difficulty = 0`.
+- Aşama 0'da eklenen doğrulamalar: `CheckAgentRadius` (koridor genişliği vs agent yarıçapı)
+  ve `CheckSpawnSafety` (başlangıç mesafesi vs görüş menzili). İkisi de config ile sahne
+  tutarsızlaşırsa Console'a ne yapılacağını yazıyor.

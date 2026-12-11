@@ -8,6 +8,14 @@ using UnityEngine.AI;
 /// Core'un ürettiği Dungeon verisini sahneye döker: zemin/duvar tile'ları,
 /// runtime NavMesh bake, oyuncu/düşman/ödül/çıkış yerleşimi.
 /// Eski LevelGenerator.SpawnPlane/SpawnEnemies/SpawnCoins'in yerini alır.
+///
+/// Bu sınıfın koruduğu üç kural (hepsi sessizce bozulabilen, pahalı hatalar):
+/// 1. Sıra: tile'lar -> NavMesh bake -> oyuncu -> spawn'lar. Bake'ten önce zemin
+///    yoksa NavMesh boş çıkar; oyuncu bake'ten önce taşınmazsa agent bağlanamaz.
+/// 2. Eski level'in geometrisi yeni bake'e karışmamalı (bkz. Clear).
+/// 3. Config ile sahne tutarlı olmalı: agent yarıçapı koridora sığmalı
+///    (CheckAgentRadius), başlangıç düşman görüş menzilinin dışında olmalı
+///    (CheckSpawnSafety). İkisi de bozulursa Console'a ne yapılacağını yazar.
 /// </summary>
 public class DungeonBuilder : MonoBehaviour
 {
@@ -32,6 +40,11 @@ public class DungeonBuilder : MonoBehaviour
     // DEĞİŞTİ: her build kendi konteynerine kurulur. Destroy() frame sonunda çalıştığı için
     // eski kök aynı frame'deki BuildNavMesh()'e karışmasın diye hiyerarşiden hemen koparılır.
     private Transform _root;
+    // Build'e gelen config: doğrulamalar ve düşman görüş menzili için sonradan da lazım
+    private GeneratorConfig _cfg;
+
+    // Populate'teki tier hesabı 1 + (int)(Difficulty*3) => en fazla 4
+    private const int MaxTier = 4;
 
     public Dungeon Build(GeneratorConfig cfg, ulong seed)
     {
@@ -39,6 +52,7 @@ public class DungeonBuilder : MonoBehaviour
         if (!HasRequiredRefs()) return null;
 
         Clear();
+        _cfg = cfg;
 
         Current = new DungeonGenerator(cfg).Generate(seed);
         Debug.Log("[PCG] seed=" + seed + " valid=" + Current.Validation.IsValid + " | " + Current.Metrics);
@@ -49,11 +63,28 @@ public class DungeonBuilder : MonoBehaviour
         _root.SetParent(transform, false);
 
         CheckAgentRadius();
+        CheckSpawnSafety();
         BuildTiles(Current);
         navSurface.BuildNavMesh();                 // tile'lar oluştuktan SONRA
         PlacePlayer(Current);
         PlaceSpawns(Current);
+        LogNearestEnemy();
         return Current;
+    }
+
+    // GEÇİCİ teşhis: hesaptaki güvenli mesafe sahnede gerçekten tutuyor mu (çözülünce silinecek)
+    void LogNearestEnemy()
+    {
+        float best = float.MaxValue;
+        string who = "(düşman yok)";
+        foreach (NPC npc in _root.GetComponentsInChildren<NPC>())
+        {
+            float dist = Vector3.Distance(npc.transform.position, player.transform.position);
+            if (dist < best) { best = dist; who = npc.name + " @ " + npc.transform.position.ToString("F1"); }
+        }
+        Debug.Log("[PCG] oyuncu @ " + player.transform.position.ToString("F1") +
+                  " (Start odası merkezi " + Current.StartRoom.Center + ", onNavMesh=" + player.isOnNavMesh + ")" +
+                  " | en yakın düşman " + (best < float.MaxValue ? best.ToString("F2") + " birim: " + who : who), this);
     }
 
     bool HasRequiredRefs()
@@ -104,6 +135,23 @@ public class DungeonBuilder : MonoBehaviour
     }
 
     /// <summary>
+    /// Başlangıç odası ancak düşmanlar oyuncuyu doğduğu anda GÖRMÜYORSA güvenlidir.
+    /// En yakın düşmanın Öklid uzaklığı en kötü durumda Manhattan/√2'dir; bu, en büyük
+    /// görüş menzilinden küçükse oyuncu kaçamadan ölür.
+    /// </summary>
+    void CheckSpawnSafety()
+    {
+        float maxDetection = _cfg.EnemyDetectionBase + MaxTier;
+        float worstCase = _cfg.MinEnemyDistanceFromStart * cellSize / Mathf.Sqrt(2f);
+        if (worstCase > maxDetection) return;
+
+        Debug.LogWarning("[PCG] Başlangıç güvenli değil: en yakın düşman " +
+                         worstCase.ToString("F2") + " birim, görüş menzili " +
+                         maxDetection.ToString("F2") + ". MinEnemyDistanceFromStart >= " +
+                         Mathf.CeilToInt(maxDetection * Mathf.Sqrt(2f) / cellSize) + " olmalı.", this);
+    }
+
+    /// <summary>
     /// Koridorlar 1 hücre geniş. NavMesh bake'i her duvardan agentRadius kadar tıraşlar,
     /// yani koridorda kalan genişlik cellSize - 2*agentRadius. Sıfıra inerse koridorda
     /// hiç NavMesh oluşmaz ve oyuncu Start odasından çıkamaz — hata da vermez.
@@ -130,12 +178,14 @@ public class DungeonBuilder : MonoBehaviour
             {
                 case SpawnKind.Enemy:
                     if (enemyPrefab == null) break;
+                    // Zemin hizasında doğar: NavMesh zeminin 0.5 üstünde, agent 1 birim
+                    // yukarıda doğarsa "not close enough to the NavMesh" ile bağlanamayabilir.
                     var e = Spawn(enemyPrefab, pos);
                     var npc = e.GetComponent<NPC>();
                     if (npc != null)
                     {
                         npc.gameOverText = gameOverText;
-                        npc.detectionRange = 4f + s.Tier;  // derin odalardaki düşman daha uzağı görür
+                        npc.detectionRange = _cfg.EnemyDetectionBase + s.Tier;  // derin odalardaki düşman daha uzağı görür
                     }
                     break;
                 case SpawnKind.Reward:

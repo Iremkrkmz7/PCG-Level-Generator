@@ -156,6 +156,17 @@ Play'e bas, Console'da:
 - [ ] Exit'e girince level 2 yükleniyor
 - [ ] 4 level sonunda `WinText` çıkıyor
 
+## Debug tuşları (Play sırasında)
+
+| Tuş | Ne yapar |
+|---|---|
+| **N** | Çıkışa gitmeden sonraki level'a atlar |
+| **R** | Bu level'ı aynı seed'le yeniden üretir |
+
+`LevelManager` Inspector'ından değiştirilebilir (`Next Level Key` / `Restart Level Key`).
+`Time.timeScale = 0` iken de çalışırlar, yani **Game Over ekranından da çıkabilirsin** —
+`StartLevel` açık kalan GAME OVER / KAZANDIN yazılarını kapatıyor.
+
 ## Sorun giderme
 
 | Belirti | Sebep |
@@ -170,7 +181,9 @@ Play'e bas, Console'da:
 | `Failed to create agent because there is no valid NavMesh` | Sahne yüklenirken NavMesh henüz yok — normal, `PlacePlayer` agent'ı kapat-aç ile kurtarıyor. Tek başına sorun değil. |
 | `[PCG] Agent Radius ... fazla büyük` | `Window > AI > Navigation > Agents > Humanoid > Radius = 0.25` |
 | `[PCG] Oyuncu NavMesh'e bağlanamadı` | Start odasında NavMesh yok; Agent Radius veya floor prefab ölçüsü bozuk |
-| Düşman yakalayınca oyun donuyor, çıkış yok | Beklenen — `NPC` `Time.timeScale = 0` yapıyor, restart UI'ı Aşama 1'de |
+| Düşman yakalayınca oyun donuyor | `NPC` `Time.timeScale = 0` yapıyor. **N** veya **R** ile çıkabilirsin |
+| Başlar başlamaz ölüyorsun | `MinEnemyDistanceFromStart` (Manhattan), `EnemyDetectionBase + 4`'ten küçük demektir. Öklid karşılığı Manhattan/√2; `DungeonBuilder.CheckSpawnSafety()` uyarıyor |
+| Odadan çıkınca hemen ölüyorsun | Can sistemi yok, tek dokunuş = Game Over (v1'den geliyor). `EnemyDetectionBase`, `EnemyBase`, `EnemyPerDifficulty` ile ayarla |
 
 ## Bilinen sınır
 
