@@ -32,7 +32,12 @@ Core testleri: determinizm OK, çeşitlilik OK, 1000 seed'de invalid=0 (avg 0.59
 - [ ] Opsiyonel: TinyKeep tarzı oda ayrıştırma (separation) alternatif yerleştirici olarak (`IRoomPlacer` arayüzü).
 - [ ] Koridorları A* ile aç (mevcut koridorları yeniden kullansın, paralel koridor sorunu bitsin).
 - [ ] **Aşama görselleştirici:** her pipeline adımının snapshot'ı; UI slider ile ileri/geri; Delaunay/MST çizgileri.
-- [ ] **Debug UI:** seed giriş kutusu, "Yeni harita", metrik paneli, doğrulama sonuçları (yeşil/kırmızı).
+- [x] **Debug UI:** F1 paneli — seed kutusu, "Kutudaki seed'i uygula" / "Rastgele seed",
+      DungeonMetrics'in tamamı + üretim ms, yeşil VALID / kırmızı hata listesi,
+      level + run seed, doğuşta en yakın düşman mesafesi.
+      Seed kuralı: sayı yazılırsa doğrudan seed, metin yazılırsa hash'lenir —
+      böylece panelde görünen run seed geri yazılıp aynı koşu üretilebiliyor.
+      İki buton da koşuyu 1. level'dan başlatır (run seed tüm koşuyu belirler).
 - [ ] Bölge ID görselleştirmesi (flood fill bağlı bileşenler).
 
 **Portföy:** algoritma aşamaları, seed arayüzü, doğrulama sonuçları.

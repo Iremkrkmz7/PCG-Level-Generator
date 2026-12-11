@@ -110,8 +110,8 @@ public class DungeonDebugUI : MonoBehaviour
 
         y -= 4f;
         seedField = AddInput(panel.transform, ref y);
-        y = AddButton(panel.transform, y, "Bu seed'i tekrar üret", OnApplySeed);
-        y = AddButton(panel.transform, y, "Yeni harita (rastgele seed)", OnRandomSeed);
+        y = AddButton(panel.transform, y, "Kutudaki seed'i uygula  (1. level'dan)", OnApplySeed);
+        y = AddButton(panel.transform, y, "Rastgele seed  (kutuyu yok sayar)", OnRandomSeed);
 
         y -= 6f;
         metricsText = AddLabel(panel.transform, ref y, 215f, Dim);
@@ -127,7 +127,8 @@ public class DungeonDebugUI : MonoBehaviour
     {
         if (Level == null) return;
         Level.NewRandomSeed();
-        seedField.text = "";              // kutu artık run seed'i temsil etmiyor
+        // Üretilen sayıyı kutuya yaz: beğenilen rastgele harita böylece tekrar üretilebilir
+        seedField.text = Level.RunSeed.ToString();
     }
 
     Canvas MakeCanvas()

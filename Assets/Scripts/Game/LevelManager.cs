@@ -39,26 +39,38 @@ public class LevelManager : MonoBehaviour
         StartLevel(0);
     }
 
-    /// <summary>Seed metnini sayıya çevirir. Boş metin = zamana dayalı rastgele.</summary>
+    /// <summary>
+    /// Seed metnini sayıya çevirir. Boş = zamana dayalı rastgele.
+    /// Sayı yazılmışsa doğrudan seed olarak kullanılır; böylece panelde görünen
+    /// run seed'i kutuya geri yazınca aynı koşu tekrar üretilebilir. Metin ise hash'lenir.
+    /// </summary>
     static ulong SeedFrom(string text)
     {
-        return string.IsNullOrEmpty(text) ? (ulong)System.DateTime.Now.Ticks : Rng.HashString(text);
+        if (string.IsNullOrEmpty(text)) return (ulong)System.DateTime.Now.Ticks;
+
+        ulong direct;
+        if (ulong.TryParse(text, out direct)) return direct;
+        return Rng.HashString(text);
     }
 
-    /// <summary>Debug UI: kutuya yazılan seed'i uygular ve bulunulan level'ı yeniden üretir.</summary>
+    /// <summary>
+    /// Debug UI: kutuya yazılan seed'i uygular ve koşuyu BAŞTAN üretir.
+    /// Seed run seed'idir, her level onun bir forku; aynı seed'in aynı haritayı
+    /// vermesi için aynı level'dan başlamak şart.
+    /// </summary>
     public void ApplySeed(string text)
     {
         seedText = text;
         RunSeed = SeedFrom(text);
-        StartLevel(CurrentLevel);
+        StartLevel(0);
     }
 
-    /// <summary>Debug UI: rastgele yeni run seed ile yeniden üretir.</summary>
+    /// <summary>Debug UI: rastgele yeni run seed ile koşuyu baştan üretir.</summary>
     public void NewRandomSeed()
     {
         seedText = "";
         RunSeed = SeedFrom(null);
-        StartLevel(CurrentLevel);
+        StartLevel(0);
     }
 
     // Debug tuşları: Time.timeScale = 0 iken de çalışır (Update ölçeklenmez),
