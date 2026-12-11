@@ -23,7 +23,11 @@ Core testleri: determinizm OK, çeşitlilik OK, 1000 seed'de invalid=0 (avg 0.59
 **Eksik:** `Player.cs` — v1 geçmişinde var: `git show db644d5:Player.cs`.
 
 ## Aşama 1 — Temeli tamamla (Seviye 1)
-- [ ] `Tools/CoreTests` → Unity EditMode testleri (determinizm, 1000 seed batch, invalid=0).
+- [x] `Tools/CoreTests` → Unity EditMode testleri (determinizm, çeşitlilik, 1000 seed batch
+      invalid=0, Start ≠ Boss). `Assets/Tests/EditMode`, Test Runner'da 4/4 yeşil.
+      `Tools/CoreTests/Program.cs` Unity'siz hızlı kontrol için duruyor.
+      `PCG.Core.asmdef` → `noEngineReferences: true`: Core'da `using UnityEngine`
+      artık derleme hatası, sadece kural değil.
 - [ ] Delaunay üçgenleme (Bowyer–Watson) → MST bunun üstünden; döngü kenarları Delaunay'den seçilsin.
 - [ ] Opsiyonel: TinyKeep tarzı oda ayrıştırma (separation) alternatif yerleştirici olarak (`IRoomPlacer` arayüzü).
 - [ ] Koridorları A* ile aç (mevcut koridorları yeniden kullansın, paralel koridor sorunu bitsin).
