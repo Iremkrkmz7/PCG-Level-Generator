@@ -60,6 +60,12 @@ namespace PCG.Core
         public int MaxRoomSize = 11;
         public int RoomPadding = 2;
         public float ExtraEdgeChance = 0.15f;   // MST'ye geri eklenen kenar oranı => döngüler
+
+        // A* koridor maliyetleri (CorridorPathfinder). Koridor ağının şeklini bunlar belirler.
+        public int CorridorReuseCost = 1;        // mevcut koridora girmek: ucuz => yollar birleşsin
+        public int EmptyCellCost = 10;           // boş hücreyi kazmak: normal bedel
+        public int ParallelCorridorPenalty = 8;  // koridora bitişik boş hücre: yan yana koridor olmasın
+        public int ForeignRoomCost = 60;         // başka odanın içinden geçmek: etrafından dolaş
         public int TreasureRooms = 2;
         public int MaxGenerationRetries = 10;
 

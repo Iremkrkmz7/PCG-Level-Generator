@@ -178,17 +178,25 @@ namespace PCG.Core
         // ---------- 3) Grid'e işleme ----------
         private void Carve(Dungeon d, Rng rng)
         {
+            // Hangi hücre hangi odaya ait: A* "yabancı oda"yı ayırt edebilsin diye
+            var roomAt = new int[d.Width, d.Height];
+            for (int x = 0; x < d.Width; x++)
+                for (int y = 0; y < d.Height; y++)
+                    roomAt[x, y] = -1;
+
             foreach (var r in d.Rooms)
                 for (int x = r.X; x < r.X + r.W; x++)
                     for (int y = r.Y; y < r.Y + r.H; y++)
+                    {
                         d.Tiles[x, y] = Tile.Floor;
+                        roomAt[x, y] = r.Id;
+                    }
 
+            // Koridorlar A* ile açılır. Kenar sırası sabit olduğu için sonuç deterministik;
+            // sıra önemli çünkü her yol kendinden öncekileri yeniden kullanabiliyor.
+            var pathfinder = new CorridorPathfinder(d, _cfg, roomAt);
             foreach (var e in d.Edges)
-            {
-                Cell a = d.Rooms[e.A].Center, b = d.Rooms[e.B].Center;
-                if (rng.Chance(0.5f)) { CarveH(d, a.X, b.X, a.Y); CarveV(d, a.Y, b.Y, b.X); }
-                else { CarveV(d, a.Y, b.Y, a.X); CarveH(d, a.X, b.X, b.Y); }
-            }
+                pathfinder.Carve(d.Rooms[e.A].Center, d.Rooms[e.B].Center, e.A, e.B);
         }
 
         private static void CarveH(Dungeon d, int x0, int x1, int y)

@@ -30,7 +30,11 @@ Core testleri: determinizm OK, çeşitlilik OK, 1000 seed'de invalid=0 (avg 0.59
       artık derleme hatası, sadece kural değil.
 - [ ] Delaunay üçgenleme (Bowyer–Watson) → MST bunun üstünden; döngü kenarları Delaunay'den seçilsin.
 - [ ] Opsiyonel: TinyKeep tarzı oda ayrıştırma (separation) alternatif yerleştirici olarak (`IRoomPlacer` arayüzü).
-- [ ] Koridorları A* ile aç (mevcut koridorları yeniden kullansın, paralel koridor sorunu bitsin).
+- [x] Koridorları A* ile aç. `CorridorPathfinder`: maliyet modeli yolu belirliyor —
+      mevcut koridor ucuz, koridora bitişik boş hücre pahalı, yabancı oda çok pahalı.
+      Ölçüm (500 seed): paralel çift 1.6 → 0.1, koridor hücresi 130 → 97, ort. 2.49 ms (bütçe 5).
+      Not: kavşak 3.9 → 0.3; MST komşu çiftleri bağladığı için yolların kesişme fırsatı az,
+      yeniden kullanım Aşama 2'de görev grafı kenar sayısını artırınca anlam kazanacak.
 - [ ] **Aşama görselleştirici:** her pipeline adımının snapshot'ı; UI slider ile ileri/geri; Delaunay/MST çizgileri.
 - [x] **Debug UI:** F1 paneli — seed kutusu, "Kutudaki seed'i uygula" / "Rastgele seed",
       DungeonMetrics'in tamamı + üretim ms, yeşil VALID / kırmızı hata listesi,
@@ -80,7 +84,7 @@ Core testleri: determinizm OK, çeşitlilik OK, 1000 seed'de invalid=0 (avg 0.59
 
 ## Bilinen sorunlar (v2 başlangıcı)
 - Hazine odası her haritada çıkmıyor (ortalama 0.7–1.5) → Aşama 2'de çözülecek.
-- L-koridorlar bazen yan yana paralel gidiyor → Aşama 1 A* koridor.
+- ~~L-koridorlar bazen yan yana paralel gidiyor~~ → A* koridorlarla çözüldü (paralel çift 1.6 → 0.1).
 - **Oyuncu çok çabuk ölüyor.** Başlangıç odası artık görüş menzilinin dışında
   (`MinEnemyDistanceFromStart = 12` > en büyük menzil 8, `CheckSpawnSafety` doğruluyor),
   ama oyuncu yine hızlı ölüyor. Muhtemel sebep bug değil denge: haritada ~24 düşman,
