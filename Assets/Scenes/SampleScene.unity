@@ -915,6 +915,8 @@ GameObject:
   m_Component:
   - component: {fileID: 911865363}
   - component: {fileID: 911865362}
+  - component: {fileID: 911865365}
+  - component: {fileID: 911865364}
   m_Layer: 0
   m_Name: GameManager
   m_TagString: Untagged
@@ -937,7 +939,7 @@ MonoBehaviour:
   builder: {fileID: 1258872839}
   winText: {fileID: 358712987}
   seedText: ankara
-  levelCount: 5
+  levelCount: 4
   baseConfig:
     Width: 64
     Height: 64
@@ -971,6 +973,38 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &911865364
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 911865361}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 691f85b9c4132464eb4963cd96657728, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DungeonDebugUI
+  toggleKey: 282
+  level: {fileID: 0}
+  visibleOnStart: 1
+  uiScale: 1
+--- !u!114 &911865365
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 911865361}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 691f85b9c4132464eb4963cd96657728, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DungeonDebugUI
+  toggleKey: 282
+  level: {fileID: 0}
+  visibleOnStart: 1
+  uiScale: 1
 --- !u!1 &1258872838
 GameObject:
   m_ObjectHideFlags: 0

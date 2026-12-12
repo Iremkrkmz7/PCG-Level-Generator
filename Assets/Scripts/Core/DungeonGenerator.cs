@@ -85,14 +85,24 @@ namespace PCG.Core
             }
         }
 
-        // ---------- 2) Bağlantı: MST + döngüler ----------
+        // ---------- 2) Bağlantı: Delaunay adayları -> MST + döngüler ----------
         private void ConnectRooms(Dungeon d, Rng rng)
         {
             int n = d.Rooms.Count;
-            var all = new List<Edge>();
-            for (int a = 0; a < n; a++)
-                for (int b = a + 1; b < n; b++)
-                    all.Add(new Edge(a, b, Manhattan(d.Rooms[a].Center, d.Rooms[b].Center)));
+
+            // Adaylar Delaunay'den: her oda yalnızca uzaysal komşularıyla eşleşir.
+            // Tam graf kullanılınca MST bazen haritayı boydan boya geçen koridorlar seçiyordu.
+            var centers = new List<Cell>(n);
+            for (int i = 0; i < n; i++) centers.Add(d.Rooms[i].Center);
+
+            var all = Delaunay.Edges(centers);
+
+            // Yedek: 3'ten az oda ya da tüm merkezler aynı doğruda ise üçgen oluşmaz.
+            // Bağlantısız harita üretmektense tam grafa düşeriz (doğrulayıcı zaten
+            // erişilebilirliği şart koşuyor).
+            if (all.Count == 0) all = CompleteGraph(d, n);
+
+            d.CandidateEdges.AddRange(all);
 
             // Prim: her adımda ağaca en kısa kenarla yeni oda ekle
             var inTree = new bool[n];
@@ -107,20 +117,52 @@ namespace PCG.Core
                     if (inTree[e.A] == inTree[e.B]) continue;
                     if (best < 0 || e.Length < all[best].Length) best = i;
                 }
+
+                // Delaunay bağlı bir graf olduğu için normalde buraya düşülmez;
+                // sayısal uç durumda ağaç yarım kalmasın diye tam grafa geçeriz.
+                if (best < 0)
+                {
+                    all = CompleteGraph(d, n);
+                    d.CandidateEdges.Clear();
+                    d.CandidateEdges.AddRange(all);
+                    k--;
+                    continue;
+                }
+
                 var chosen = all[best];
                 inTree[chosen.A] = inTree[chosen.B] = true;
+                d.MstEdges.Add(chosen);
                 AddEdge(d, chosen, used);
             }
 
-            // Döngüler: kısa kenarlardan bazılarını geri ekle (ağaç hissini kırar)
-            all.Sort((p, q) => p.Length.CompareTo(q.Length));
-            int maxLen = all[all.Count - 1].Length;
-            foreach (var e in all)
+            // Döngüler: MST'ye girmemiş Delaunay kenarlarından bazıları geri eklenir.
+            // Adaylar zaten yerel olduğu için eski "çok uzun kenarı atla" filtresi gereksiz.
+            var rest = new List<Edge>();
+            foreach (var e in all) if (!used.Contains(Key(e.A, e.B))) rest.Add(e);
+            rest.Sort(delegate (Edge x, Edge y)
+            {
+                if (x.Length != y.Length) return x.Length.CompareTo(y.Length);
+                if (x.A != y.A) return x.A.CompareTo(y.A);
+                return x.B.CompareTo(y.B);
+            });
+
+            foreach (var e in rest)
             {
                 if (used.Contains(Key(e.A, e.B))) continue;
-                if (e.Length > maxLen / 2) break;              // çok uzun koridorlardan kaçın
-                if (rng.Chance(_cfg.ExtraEdgeChance)) AddEdge(d, e, used);
+                if (!rng.Chance(_cfg.ExtraEdgeChance)) continue;
+                d.LoopEdges.Add(e);
+                AddEdge(d, e, used);
             }
+        }
+
+        /// <summary>Delaunay kullanılamadığında yedek aday kümesi: bütün oda çiftleri.</summary>
+        private static List<Edge> CompleteGraph(Dungeon d, int n)
+        {
+            var all = new List<Edge>();
+            for (int a = 0; a < n; a++)
+                for (int b = a + 1; b < n; b++)
+                    all.Add(new Edge(a, b, Manhattan(d.Rooms[a].Center, d.Rooms[b].Center)));
+            return all;
         }
 
         private static long Key(int a, int b) { return a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a; }

@@ -107,7 +107,12 @@ namespace PCG.Core
         public int Width, Height;
         public Tile[,] Tiles;
         public readonly List<Room> Rooms = new List<Room>();
-        public readonly List<Edge> Edges = new List<Edge>();
+        public readonly List<Edge> Edges = new List<Edge>();          // açılan koridorlar = MST + döngüler
+
+        // Görselleştirme için ara ürünler (Aşama 1.5 adım gösterici bunları çiziyor)
+        public readonly List<Edge> CandidateEdges = new List<Edge>(); // Delaunay üçgenlemesi
+        public readonly List<Edge> MstEdges = new List<Edge>();       // minimum kapsayan ağaç
+        public readonly List<Edge> LoopEdges = new List<Edge>();      // ağaca geri eklenen döngü kenarları
         public readonly List<SpawnPoint> Spawns = new List<SpawnPoint>();
         public int StartRoomId = -1, BossRoomId = -1;
         public ValidationReport Validation;
