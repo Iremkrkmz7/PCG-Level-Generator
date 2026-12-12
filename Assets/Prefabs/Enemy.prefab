@@ -97,6 +97,10 @@ MonoBehaviour:
   player: {fileID: 0}
   gameOverText: {fileID: 0}
   detectionRange: 6
+  home: {x: 0, y: 0, z: 0}
+  guardMin: {x: 0, y: 0}
+  guardMax: {x: 0, y: 0}
+  guardsRoom: 0
   attackRange: 1.2
 --- !u!1 &3018224774229173925
 GameObject:

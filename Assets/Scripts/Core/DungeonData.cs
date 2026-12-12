@@ -69,6 +69,12 @@ namespace PCG.Core
         public int TreasureRooms = 2;
         public int MaxGenerationRetries = 10;
 
+        /// <summary>
+        /// Açıkken her pipeline adımından sonra anlık görüntü saklanır (görselleştirme için).
+        /// Kapalıyken tek bir bool kontrolü dışında maliyeti yok; toplu testlerde kapalı kalmalı.
+        /// </summary>
+        public bool CaptureSteps = false;
+
         // Zorluk / popülasyon
         public float EnemyBase = 0f;
         public float EnemyPerDifficulty = 2.5f; // en derin oda ~ base + bu kadar düşman
@@ -79,6 +85,29 @@ namespace PCG.Core
         // en büyük görüş menzilinden (EnemyDetectionBase + 4) BÜYÜK olmalı, yoksa oyuncu
         // doğduğu anda görülür ve kaçamadan ölür. 12 → 8.49 birim > 8.
         public int MinEnemyDistanceFromStart = 12;
+    }
+
+    /// <summary>Bir odanın görselleştirme için gereken anlık hali (tip sonradan değişiyor).</summary>
+    public struct RoomShot
+    {
+        public int X, Y, W, H;
+        public RoomType Type;
+        public Cell Center;
+    }
+
+    /// <summary>
+    /// Pipeline'ın bir adımındaki harita durumu. Aşama görselleştirici bunları sırayla çizer.
+    /// Tiles kopyalanır çünkü üretici aynı diziyi değiştirmeye devam ediyor.
+    /// </summary>
+    public sealed class DungeonStep
+    {
+        public string Name;
+        public Tile[,] Tiles;
+        public readonly List<RoomShot> Rooms = new List<RoomShot>();
+        public readonly List<Edge> Candidate = new List<Edge>();
+        public readonly List<Edge> Mst = new List<Edge>();
+        public readonly List<Edge> Loop = new List<Edge>();
+        public readonly List<SpawnPoint> Spawns = new List<SpawnPoint>();
     }
 
     public class ValidationReport
@@ -122,6 +151,7 @@ namespace PCG.Core
         public readonly List<Edge> LoopEdges = new List<Edge>();      // ağaca geri eklenen döngü kenarları
         public readonly List<SpawnPoint> Spawns = new List<SpawnPoint>();
         public int StartRoomId = -1, BossRoomId = -1;
+        public readonly List<DungeonStep> Steps = new List<DungeonStep>();   // CaptureSteps açıksa dolar
         public ValidationReport Validation;
         public DungeonMetrics Metrics;
 

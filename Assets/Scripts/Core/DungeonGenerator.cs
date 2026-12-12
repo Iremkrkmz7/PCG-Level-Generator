@@ -55,12 +55,39 @@ namespace PCG.Core
 
             PlaceRooms(d, rng.Fork("rooms"));
             if (d.Rooms.Count < 2) return d;
-            ConnectRooms(d, rng.Fork("edges"));
+            Capture(d, "1. Odalar");
+
+            ConnectRooms(d, rng.Fork("edges"));          // içinde Delaunay/MST/Döngü yakalanıyor
             Carve(d, rng.Fork("carve"));
+            Capture(d, "5. Koridorlar (A*)");
+
             AssignRoomTypes(d, rng.Fork("types"));
+            Capture(d, "6. Oda tipleri");
+
             BuildWalls(d);
+            Capture(d, "7. Duvarlar");
+
             Populate(d, rng.Fork("population"));
+            Capture(d, "8. Yerleşim");
             return d;
+        }
+
+        /// <summary>
+        /// Pipeline'ın o anki halini saklar. CaptureSteps kapalıysa tek bir bool
+        /// kontrolü dışında hiçbir şey yapmaz — toplu testler yavaşlamasın.
+        /// </summary>
+        private void Capture(Dungeon d, string name)
+        {
+            if (!_cfg.CaptureSteps) return;
+
+            var step = new DungeonStep { Name = name, Tiles = (Tile[,])d.Tiles.Clone() };
+            foreach (var r in d.Rooms)
+                step.Rooms.Add(new RoomShot { X = r.X, Y = r.Y, W = r.W, H = r.H, Type = r.Type, Center = r.Center });
+            step.Candidate.AddRange(d.CandidateEdges);
+            step.Mst.AddRange(d.MstEdges);
+            step.Loop.AddRange(d.LoopEdges);
+            step.Spawns.AddRange(d.Spawns);
+            d.Steps.Add(step);
         }
 
         // ---------- 1) Oda yerleştirme ----------
@@ -103,6 +130,7 @@ namespace PCG.Core
             if (all.Count == 0) all = CompleteGraph(d, n);
 
             d.CandidateEdges.AddRange(all);
+            Capture(d, "2. Delaunay adayları");
 
             // Prim: her adımda ağaca en kısa kenarla yeni oda ekle
             var inTree = new bool[n];
@@ -135,6 +163,8 @@ namespace PCG.Core
                 AddEdge(d, chosen, used);
             }
 
+            Capture(d, "3. MST");
+
             // Döngüler: MST'ye girmemiş Delaunay kenarlarından bazıları geri eklenir.
             // Adaylar zaten yerel olduğu için eski "çok uzun kenarı atla" filtresi gereksiz.
             var rest = new List<Edge>();
@@ -153,6 +183,8 @@ namespace PCG.Core
                 d.LoopEdges.Add(e);
                 AddEdge(d, e, used);
             }
+
+            Capture(d, "4. Döngü kenarları");
         }
 
         /// <summary>Delaunay kullanılamadığında yedek aday kümesi: bütün oda çiftleri.</summary>

@@ -35,7 +35,14 @@ Core testleri: determinizm OK, çeşitlilik OK, 1000 seed'de invalid=0 (avg 0.59
       Ölçüm (500 seed): paralel çift 1.6 → 0.1, koridor hücresi 130 → 97, ort. 2.49 ms (bütçe 5).
       Not: kavşak 3.9 → 0.3; MST komşu çiftleri bağladığı için yolların kesişme fırsatı az,
       yeniden kullanım Aşama 2'de görev grafı kenar sayısını artırınca anlam kazanacak.
-- [ ] **Aşama görselleştirici:** her pipeline adımının snapshot'ı; UI slider ile ileri/geri; Delaunay/MST çizgileri.
+- [x] **Aşama görselleştirici:** `GeneratorConfig.CaptureSteps` açıkken 8 adımın anlık
+      görüntüsü saklanır (Odalar → Delaunay → MST → Döngüler → Koridorlar → Oda tipleri
+      → Duvarlar → Yerleşim). F1 panelinde sağ üstte harita, altında Geri / Oynat / İleri.
+      Çizim `DungeonMapTexture` ile Texture2D üzerine: aynı kod 1.6'daki PNG dışa
+      aktarımını da besleyecek. Yakalama kapalıyken maliyet ölçüm gürültüsünün altında
+      (uzun ısınma + sıra değiştirilerek kontrollü ölçüldü: ikisi de ~2.6 ms).
+      Slider yerine Geri/İleri butonu: 8 ayrık adımda daha kullanışlı ve koddan kurulan
+      uGUI Slider'ın sessiz hata riski yok.
 - [x] **Debug UI:** F1 paneli — seed kutusu, "Kutudaki seed'i uygula" / "Rastgele seed",
       DungeonMetrics'in tamamı + üretim ms, yeşil VALID / kırmızı hata listesi,
       level + run seed, doğuşta en yakın düşman mesafesi.

@@ -73,6 +73,7 @@ public static class PCGSceneSetup
         level.builder = builder;
         level.winText = winText;
         level.levelCount = 4;
+        level.baseConfig.CaptureSteps = true;              // F1 panelindeki aşama görselleştirici için
         Need<DungeonDebugUI>(managerGo);                   // F1 kontrol paneli (kendini koddan kurar)
         if (string.IsNullOrEmpty(level.seedText)) level.seedText = "ankara";  // tekrarlanabilir ilk test
         EditorUtility.SetDirty(level);

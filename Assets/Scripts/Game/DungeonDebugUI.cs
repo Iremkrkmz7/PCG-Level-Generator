@@ -28,8 +28,22 @@ public class DungeonDebugUI : MonoBehaviour
     [Tooltip("Yüksek DPI ekranda panel küçük kalıyorsa büyüt (1 = piksel birebir, en net)")]
     public float uiScale = 1f;
 
+    [Tooltip("Aşama görselleştiricide saniye başına adım")]
+    public float stepsPerSecond = 1.5f;
+
     private GameObject canvasObject;
     private GameObject panel;
+
+    // Aşama görselleştirici
+    private GameObject mapPanel;
+    private RawImage mapImage;
+    private Text stepLabel;
+    private Texture2D mapTexture;
+    private int stepIndex;
+    private int shownStep = -1;
+    private ulong shownSeed;
+    private bool playing;
+    private float playTimer;
     private InputField seedField;
     private Text headerText, metricsText, validationText;
 
@@ -46,8 +60,55 @@ public class DungeonDebugUI : MonoBehaviour
 
     void Update()
     {
-        if (Input.GetKeyDown(toggleKey)) panel.SetActive(!panel.activeSelf);
-        if (panel.activeSelf) Refresh();
+        if (Input.GetKeyDown(toggleKey))
+        {
+            bool on = !panel.activeSelf;
+            panel.SetActive(on);
+            mapPanel.SetActive(on);
+        }
+        if (!panel.activeSelf) return;
+
+        Refresh();
+        RefreshMap();
+    }
+
+    /// <summary>Aşama görselleştirici: adım seçimi, oynatma ve dokunun yeniden çizimi.</summary>
+    void RefreshMap()
+    {
+        LevelManager lm = Level;
+        Dungeon d = (lm != null && lm.builder != null) ? lm.builder.Current : null;
+
+        if (d == null || d.Steps.Count == 0)
+        {
+            stepLabel.text = "Asama yakalama kapali"
+                             + System.Environment.NewLine + "(Base Config > Capture Steps)";
+            mapImage.texture = null;
+            mapImage.enabled = false;
+            shownStep = -1;
+            return;
+        }
+
+        if (playing)
+        {
+            playTimer += Time.unscaledDeltaTime * stepsPerSecond;
+            if (playTimer >= 1f) { playTimer = 0f; stepIndex++; }
+        }
+
+        // Yeni harita üretilince baştan başla
+        if (d.Seed != shownSeed) { shownSeed = d.Seed; stepIndex = 0; shownStep = -1; }
+
+        int count = d.Steps.Count;
+        stepIndex = ((stepIndex % count) + count) % count;      // iki yönde de dönsün
+
+        if (stepIndex == shownStep) return;
+        shownStep = stepIndex;
+
+        if (mapTexture != null) Destroy(mapTexture);            // önceki dokuyu sızdırma
+        mapTexture = DungeonMapTexture.Render(d.Steps[stepIndex], d.Width, d.Height, 380);
+        mapImage.texture = mapTexture;
+        mapImage.enabled = true;
+
+        stepLabel.text = d.Steps[stepIndex].Name + "   (" + (stepIndex + 1) + "/" + count + ")";
     }
 
     LevelManager Level
@@ -116,6 +177,39 @@ public class DungeonDebugUI : MonoBehaviour
         y -= 6f;
         metricsText = AddLabel(panel.transform, ref y, 215f, Dim);
         validationText = AddLabel(panel.transform, ref y, 60f, Ok);
+
+        BuildMapPanel(canvas);
+    }
+
+    void BuildMapPanel(Canvas canvas)
+    {
+        mapPanel = MakeBoxRight(canvas.transform, new Vector2(-16f, -16f), new Vector2(404f, 476f),
+                                new Color(0.06f, 0.07f, 0.10f, 0.97f));
+
+        stepLabel = MakeText(mapPanel.transform, -10f, 24f, 15, Color.white, "");
+
+        // Image + RawImage ayni objede olamaz: Graphic [DisallowMultipleComponent]
+        // tasiyor, ikincisi sessizce eklenmez. Harita bu yuzden yalniz RawImage tasiyan ayri obje.
+        GameObject view = new GameObject("Map", typeof(RawImage));
+        view.transform.SetParent(mapPanel.transform, false);
+        RectTransform vrt = view.GetComponent<RectTransform>();
+        vrt.anchorMin = vrt.anchorMax = new Vector2(0f, 1f);
+        vrt.pivot = new Vector2(0f, 1f);
+        vrt.anchoredPosition = new Vector2(12f, -38f);
+        vrt.sizeDelta = new Vector2(380f, 380f);
+        mapImage = view.GetComponent<RawImage>();
+        mapImage.enabled = false;              // doku gelene kadar beyaz kutu gorunmesin
+
+        float y = -426f;
+        AddSmallButton(mapPanel.transform, 12f, y, 92f, "< Geri", delegate { Step(-1); });
+        AddSmallButton(mapPanel.transform, 110f, y, 184f, "Oynat / Duraklat", delegate { playing = !playing; });
+        AddSmallButton(mapPanel.transform, 300f, y, 92f, "İleri >", delegate { Step(1); });
+    }
+
+    void Step(int delta)
+    {
+        playing = false;
+        stepIndex += delta;
     }
 
     void OnApplySeed()
@@ -158,6 +252,7 @@ public class DungeonDebugUI : MonoBehaviour
     {
         // Canvas kök objede duruyor; bu bileşen giderse o da gitsin
         if (canvasObject != null) Destroy(canvasObject);
+        if (mapTexture != null) Destroy(mapTexture);
     }
 
     /// <summary>uGUI butonları ve giriş kutusu EventSystem olmadan hiç tepki vermez.</summary>
@@ -187,6 +282,38 @@ public class DungeonDebugUI : MonoBehaviour
         rt.anchoredPosition = pos;
         rt.sizeDelta = size;
         return go;
+    }
+
+    /// <summary>Sağ üst köşeye sabitlenen kutu (harita paneli için).</summary>
+    static GameObject MakeBoxRight(Transform parent, Vector2 pos, Vector2 size, Color color)
+    {
+        GameObject go = new GameObject("MapPanel", typeof(Image));
+        go.transform.SetParent(parent, false);
+        go.GetComponent<Image>().color = color;
+        RectTransform rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = new Vector2(1f, 1f);
+        rt.pivot = new Vector2(1f, 1f);
+        rt.anchoredPosition = pos;
+        rt.sizeDelta = size;
+        return go;
+    }
+
+    void AddSmallButton(Transform parent, float x, float y, float width, string label,
+                        UnityEngine.Events.UnityAction onClick)
+    {
+        GameObject box = MakeBox(parent, new Vector2(x, y), new Vector2(width, 28f),
+                                 new Color(0.22f, 0.40f, 0.62f, 0.95f));
+        box.name = "Button";
+
+        Text t = MakeText(box.transform, -5f, 22f, 14, Color.white, label);
+        t.alignment = TextAnchor.MiddleCenter;
+        RectTransform trt = t.GetComponent<RectTransform>();
+        trt.anchoredPosition = new Vector2(0f, -3f);
+        trt.sizeDelta = new Vector2(width, 22f);
+
+        Button b = box.AddComponent<Button>();
+        b.targetGraphic = box.GetComponent<Image>();
+        b.onClick.AddListener(onClick);
     }
 
     static Text MakeText(Transform parent, float y, float height, int size, Color color, string body)
