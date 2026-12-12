@@ -85,12 +85,17 @@ Core testleri: determinizm OK, çeşitlilik OK, 1000 seed'de invalid=0 (avg 0.59
 ## Bilinen sorunlar (v2 başlangıcı)
 - Hazine odası her haritada çıkmıyor (ortalama 0.7–1.5) → Aşama 2'de çözülecek.
 - ~~L-koridorlar bazen yan yana paralel gidiyor~~ → A* koridorlarla çözüldü (paralel çift 1.6 → 0.1).
-- **Oyuncu çok çabuk ölüyor.** Başlangıç odası artık görüş menzilinin dışında
-  (`MinEnemyDistanceFromStart = 12` > en büyük menzil 8, `CheckSpawnSafety` doğruluyor),
-  ama oyuncu yine hızlı ölüyor. Muhtemel sebep bug değil denge: haritada ~24 düşman,
-  görüş menzili 5–8 birim ve **can sistemi yok** — tek dokunuş Game Over (v1'den geliyor).
-  `NPC.cs` ve `DungeonBuilder.cs` içinde `GEÇİCİ teşhis` işaretli iki log bunu ölçmek için
-  duruyor; sebep netleşince silinecek. Geçici çözüm: `Base Config > Enemy Per Difficulty = 0`.
+- **Oyuncu çok çabuk ölüyor** (açık, ama iki kök neden kapatıldı):
+  1. Başlangıç odası görüş menzilinin içindeydi → `MinEnemyDistanceFromStart` 6'dan 12'ye
+     çıktı, `CheckSpawnSafety` her Build'de doğruluyor.
+  2. Düşmanlar oda bazlı yerleştiriliyordu ama FSM odayı bilmiyordu: menzile gireni
+     haritanın öbür ucuna kadar kovalayıp orada kalıyorlardı, oyuncunun üstünde
+     birikiyorlardı → `NPCState.Returning` + bekçilik alanı eklendi, koridorlar güvenli.
+  Geriye kalan: **can sistemi yok**, tek dokunuş Game Over (v1'den geliyor). Bu bir
+  tasarım kararı. Ayar knob'ları: `Enemy Per Difficulty`, `Enemy Detection Base`,
+  `Enemy Guard Margin`. Doğuş güvenliği F1 panelinde "En yakın düşman (doğuşta)" satırında.
+- **Görüş hattı yok:** düşman duvarın arkasından fark ediyor. Bekçilik alanı geldikten
+  sonra etkisi azaldı; gerekirse `Physics.Linecast` ile eklenir.
 - Aşama 0'da eklenen doğrulamalar: `CheckAgentRadius` (koridor genişliği vs agent yarıçapı)
   ve `CheckSpawnSafety` (başlangıç mesafesi vs görüş menzili). İkisi de config ile sahne
   tutarsızlaşırsa Console'a ne yapılacağını yazıyor.

@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.AI;
 
-public enum NPCState { Idle, Chase, Attack }
+public enum NPCState { Idle, Chase, Attack, Returning }
 
 /// <summary>Mevcut FSM; yalnızca hata düzeltmeleri yapıldı (bkz. DEĞİŞTİ yorumları).</summary>
 public class NPC : MonoBehaviour
@@ -13,6 +13,14 @@ public class NPC : MonoBehaviour
     public GameObject gameOverText;
 
     public float detectionRange = 6f;
+
+    [Header("Bekçilik")]
+    [Tooltip("Düşmanın doğduğu yer; oyuncu odadan çıkınca buraya döner")]
+    public Vector3 home;
+    [Tooltip("Oyuncu bu dikdörtgenin (dünya XZ) dışındayken kovalamaz")]
+    public Vector2 guardMin, guardMax;
+    [Tooltip("Kapalıysa eski davranış: oyuncuyu her yere kovalar")]
+    public bool guardsRoom;
     // DEĞİŞTİ: 0.5 iki NavMeshAgent yarıçapı (0.5+0.5) yüzünden pratikte hiç tetiklenmiyordu
     public float attackRange = 1.2f;
 
@@ -31,6 +39,21 @@ public class NPC : MonoBehaviour
         // DEĞİŞTİ: null kontrolü
         if (gameOverText != null) gameOverText.SetActive(false);
         agent.isStopped = true;
+        if (home == Vector3.zero) home = transform.position;
+    }
+
+    /// <summary>
+    /// Düşmanı kendi odasının bekçisi yapar. Yerleştirme zaten oda bazlı
+    /// (her odanın derinliğine göre bütçesi var) ama FSM bunu bilmiyordu:
+    /// menzile giren oyuncuyu haritanın öbür ucuna kadar kovalayıp orada
+    /// kalıyordu, düşmanlar zamanla oyuncunun üstünde birikiyordu.
+    /// </summary>
+    public void SetGuardArea(Vector3 spawn, Vector2 min, Vector2 max, float margin)
+    {
+        home = spawn;
+        guardMin = new Vector2(min.x - margin, min.y - margin);
+        guardMax = new Vector2(max.x + margin, max.y + margin);
+        guardsRoom = true;
     }
 
     void Update()
@@ -44,9 +67,24 @@ public class NPC : MonoBehaviour
 
     NPCState EvaluateState(float distance)
     {
+        // Temas her durumda yakalar: eve dönerken üstüne gelirsen de ölürsün
         if (distance <= attackRange) return NPCState.Attack;
-        if (distance <= detectionRange) return NPCState.Chase;
+
+        if (distance <= detectionRange && PlayerInGuardArea()) return NPCState.Chase;
+
+        // Kovalamıyorsa yerinde kalmasın, nöbet yerine dönsün
+        if (Vector3.SqrMagnitude(transform.position - home) > 0.09f) return NPCState.Returning;
+
         return NPCState.Idle;
+    }
+
+    /// <summary>Oyuncu bu düşmanın sorumlu olduğu alanda mı (oda + pay).</summary>
+    bool PlayerInGuardArea()
+    {
+        if (!guardsRoom) return true;          // alan tanımlı değilse eski davranış
+        Vector3 p = player.position;
+        return p.x >= guardMin.x && p.x <= guardMax.x
+            && p.z >= guardMin.y && p.z <= guardMax.y;
     }
 
     void TransitionTo(NPCState newState)
@@ -56,8 +94,12 @@ public class NPC : MonoBehaviour
         {
             case NPCState.Idle:
                 agent.isStopped = true;
+                agent.ResetPath();            // eski hedef kalmasın
                 break;
             case NPCState.Chase:
+                agent.isStopped = false;
+                break;
+            case NPCState.Returning:
                 agent.isStopped = false;
                 break;
             case NPCState.Attack:
@@ -70,8 +112,8 @@ public class NPC : MonoBehaviour
 
     void ExecuteState()
     {
-        if (currentState == NPCState.Chase)
-            agent.SetDestination(player.position);
+        if (currentState == NPCState.Chase) agent.SetDestination(player.position);
+        else if (currentState == NPCState.Returning) agent.SetDestination(home);
     }
 
     void OnDrawGizmosSelected()
@@ -80,5 +122,10 @@ public class NPC : MonoBehaviour
         Gizmos.DrawWireSphere(transform.position, detectionRange);
         Gizmos.color = Color.red;
         Gizmos.DrawWireSphere(transform.position, attackRange);
+
+        if (!guardsRoom) return;
+        Gizmos.color = Color.cyan;
+        Vector3 c = new Vector3((guardMin.x + guardMax.x) * 0.5f, home.y, (guardMin.y + guardMax.y) * 0.5f);
+        Gizmos.DrawWireCube(c, new Vector3(guardMax.x - guardMin.x, 0.1f, guardMax.y - guardMin.y));
     }
 }

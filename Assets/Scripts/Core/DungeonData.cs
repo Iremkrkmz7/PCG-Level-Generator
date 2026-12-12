@@ -73,6 +73,7 @@ namespace PCG.Core
         public float EnemyBase = 0f;
         public float EnemyPerDifficulty = 2.5f; // en derin oda ~ base + bu kadar düşman
         public float EnemyDetectionBase = 4f;   // düşmanın görüş menzili = bu + Tier (Tier 1..4)
+        public float EnemyGuardMargin = 2f;     // düşman odasının kaç hücre dışına kadar kovalar
 
         // Başlangıç hücresine Manhattan uzaklık. Öklid karşılığı en kötü durumda bunun 1/√2'si;
         // en büyük görüş menzilinden (EnemyDetectionBase + 4) BÜYÜK olmalı, yoksa oyuncu

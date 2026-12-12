@@ -189,6 +189,14 @@ public class DungeonBuilder : MonoBehaviour
                     {
                         npc.gameOverText = gameOverText;
                         npc.detectionRange = _cfg.EnemyDetectionBase + s.Tier;  // derin odalardaki düşman daha uzağı görür
+
+                        // Düşman kendi odasının bekçisi: spawn verisindeki RoomId zaten vardı,
+                        // FSM'e kadar taşınmıyordu. Oyuncu odadan çıkınca düşman eve döner.
+                        Room room = d.Rooms[s.RoomId];
+                        Vector3 lo = CellToWorld(room.X, room.Y, 0f);
+                        Vector3 hi = CellToWorld(room.X + room.W - 1, room.Y + room.H - 1, 0f);
+                        npc.SetGuardArea(pos, new Vector2(lo.x, lo.z), new Vector2(hi.x, hi.z),
+                                         _cfg.EnemyGuardMargin * cellSize);
                     }
                     break;
                 case SpawnKind.Reward:
