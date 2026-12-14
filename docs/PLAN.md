@@ -30,7 +30,10 @@ Core testleri: determinizm OK, çeşitlilik OK, 1000 seed'de invalid=0 (avg 0.59
       artık derleme hatası, sadece kural değil.
 - [x] Delaunay üçgenleme (Bowyer–Watson) → MST bunun üstünden; döngü kenarları Delaunay'den.
       Ölçüm (500 seed): 40 birimden uzun kenar %3.7 → %1.7, koridor hücresi 159 → 130.
-- [ ] Opsiyonel: TinyKeep tarzı oda ayrıştırma (separation) alternatif yerleştirici olarak (`IRoomPlacer` arayüzü).
+- [~] Opsiyonel: TinyKeep tarzı oda ayrıştırma — **yapılmadı, bilinçli atlandı.** Mevcut
+      reddetme yöntemi (RoomPadding ile çakışan odayı ele) 1000 seed'de sorunsuz çalışıyor;
+      alternatif yerleştirici portföye yeni bir şey katmıyor. Gerekirse Aşama 4'te
+      `IRoomPlacer` arayüzüyle geri gelebilir.
 - [x] Koridorları A* ile aç. `CorridorPathfinder`: maliyet modeli yolu belirliyor —
       mevcut koridor ucuz, koridora bitişik boş hücre pahalı, yabancı oda çok pahalı.
       Ölçüm (500 seed): paralel çift 1.6 → 0.1, koridor hücresi 130 → 97, ort. 2.49 ms (bütçe 5).
@@ -62,6 +65,10 @@ Core testleri: determinizm OK, çeşitlilik OK, 1000 seed'de invalid=0 (avg 0.59
       30 seed'in ~2'si böyle) — demo uygun seed'i kendisi arıyor.
 
 **Portföy:** algoritma aşamaları, seed arayüzü, doğrulama sonuçları.
+
+**Aşama 1 kapandı (2026-12-15).** README'ye geçici "v2 — Aşama 1" bölümü eklendi:
+üretim hattı, ölçülen sonuçlar, önce/sonra karşılaştırmaları ve iki portföy görseli.
+Aşama 5.4'te README baştan yazılacak (Türkçe + İngilizce, v1 → v2 hikâyesi).
 
 ## Aşama 2 — Graf katmanı (Seviye 2, ana fark)
 - [ ] `MissionGraph`: önce görev grafı üret (Start → savaş → anahtar → kilitli kapı → boss), döngüler bilinçli (kısa yol / dönüş yolu — "cyclic generation").

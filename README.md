@@ -1,4 +1,102 @@
 # PCG-Level-Generator
+
+> **Bu repo v2'ye geçiyor.** Aşağıdaki *v1* bölümü eski sürümü anlatıyor, karşılaştırma
+> için duruyor. README Aşama 5'te baştan yazılacak; bu bölüm geçicidir.
+
+## v2 — Procedural Level Generation: Rule-Based and Constraint-Driven Environments
+
+Kısıt tabanlı prosedürel zindan üreticisi. **Aşama 1 tamamlandı.**
+
+v1'de düz bir zemine `Random.Range` ile coin ve düşman serpiliyordu. v2'de oda grafı,
+Delaunay üçgenlemesi, minimum kapsayan ağaç, A* ile açılan koridorlar ve üretilen her
+haritayı denetleyen bir doğrulayıcı var. Rastgelelik sekiz üretim adımının yalnızca
+dördünde; geri kalanı kuralların sonucu.
+
+### Üretim hattı
+
+```
+1. Odalar          çakışmayan rastgele dikdörtgenler (RoomPadding ile eleme)
+2. Delaunay        oda merkezleri üzerinde Bowyer-Watson üçgenlemesi
+3. MST             aday kenarlardan minimum kapsayan ağaç (Prim)
+4. Döngüler        MST dışı Delaunay kenarlarından bir kısmı geri eklenir
+5. Koridorlar      grid üzerinde A*; maliyet modeli yolu belirler
+6. Oda tipleri     Start'tan BFS derinliği -> Boss, Treasure, zorluk eğrisi
+7. Duvarlar        yürünebilir hücreye komşu boş hücreler
+8. Yerleşim        derinliğe göre düşman bütçesi, ödüller, çıkış
+                   -> Doğrulayıcı. Geçersizse harita atılır, yeni deneme yapılır.
+```
+
+### Ölçülen sonuçlar
+
+| | |
+|---|---|
+| 1000 seed, geçersiz harita | **0** |
+| Ortalama üretim süresi | **~2.6 ms** |
+| Determinizm | Aynı seed → aynı `ContentHash()` |
+| Geçerli haritada bağlı bölge sayısı | **her zaman 1** (30 seed) |
+
+Önce/sonra karşılaştırmaları (500 seed, eski kod git'ten derlenip ölçüldü):
+
+| Değişiklik | Metrik | Önce | Sonra |
+|---|---|---|---|
+| Delaunay aday kümesi | 40 birimden uzun kenar | %3.7 | **%1.7** |
+| A* koridorlar | yan yana paralel koridor çifti | 1.6 | **0.1** |
+| A* koridorlar | harita başına koridor hücresi | 130 | **97** |
+
+### Görseller
+
+16 seed, aynı kod ve aynı kurallar — döngü sayısı 0-6, kritik yol 65-153 hücre arasında
+değişiyor, hepsi doğrulamadan geçiyor:
+
+![16 seed galerisi](Screenshots/galeri_16_seed.png)
+
+Doğrulayıcı ne işe yarar: tek bir koridor kapatılınca harita ikiye ayrılıyor, kopan bölge
+kırmızı; doğrulayıcı bunu yakalayıp yeni deneme istiyor:
+
+![doğrulama demosu](Screenshots/dogrulama_once_sonra.png)
+
+### Mimari
+
+- `Assets/Scripts/Core/` — **saf C#**, `UnityEngine` kullanmaz. Unity açmadan derlenir ve test edilir.
+- `Assets/Scripts/Game/` — Core çıktısını sahneye döker. Üretim mantığı buraya girmez.
+- Bu kural `PCG.Core.asmdef` içinde `noEngineReferences: true` ile **derleyici tarafından zorlanır**;
+  Core'a `using UnityEngine` yazılırsa proje derlenmez.
+- Rastgelelik yalnızca `PCG.Core.Rng` (SplitMix64) üzerinden. Her aşama `rng.Fork("ad")` ile
+  kendi bağımsız akışını alır — yerleştirme kodunu değiştirmek oda düzenini bozmaz.
+
+### Çalıştırma
+
+```
+Unity 6000.3.25f1 · URP · com.unity.ai.navigation
+Tools > PCG > Sahneyi Kur   ->   Ctrl+S   ->   Play
+```
+
+| | |
+|---|---|
+| **F1** | Kontrol paneli: seed girişi, metrikler, doğrulama, aşama görselleştirici |
+| **N** / **R** | Sonraki level / aynı seed'le yeniden üret |
+| Test Runner | `Window > General > Test Runner > EditMode` — 4 test |
+| `Tools > PCG > Galeri Ver` | `Screenshots/galeri_16_seed.png` |
+| `Tools > PCG > Dogrulama Demosu` | `Screenshots/dogrulama_once_sonra.png` |
+
+Seed kutusuna metin yazılırsa hash'lenir (`ankara`), sayı yazılırsa doğrudan seed olarak
+kullanılır — panelde görünen run seed'i geri yazıp aynı koşuyu üretebilirsin.
+
+**In English:** constraint-driven procedural dungeon generator in Unity. Rooms are connected
+through a Delaunay triangulation and a minimum spanning tree; corridors are carved with A*
+over a cost field. Every map is checked by a validator and regenerated if unplayable —
+1000 seeds, 0 invalid, ~2.6 ms each, fully deterministic per seed. The generation core is
+plain C# with no Unity dependency, enforced at compile time.
+
+### Yol haritası
+
+`docs/PLAN.md` — Aşama 0 ve 1 bitti. Sırada graf katmanı (görev grafı, kilit-anahtar),
+bot oyuncu ve hedefe göre üretim var.
+
+---
+
+## v1 — ilk sürüm (arşiv)
+
 # 🎮 PCG Level Generator + NPC AI
 
 > 🇹🇷 Türkçe aşağıda / 🇬🇧 English below

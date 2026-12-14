@@ -59,30 +59,32 @@ public static class PCGExport
             int x0 = pad + cx * tileW;
             int y0 = h - headH - pad - (cy + 1) * tileH + labelH;
 
-            Blit(px, w, h, tex, x0, y0);
+            // Kırpma sonrası her harita farklı boyda; hücre içinde ortala, yoksa
+            // sola-alta yapışıp ızgara dağınık görünüyor.
+            Blit(px, w, h, tex, x0 + (cell - tex.width) / 2, y0 + (cell - tex.height) / 2);
             Object.DestroyImmediate(tex);
 
             // Her haritanın kendi sayıları: çeşitliliğin gerçek olduğunu burada görüyorsun
             string label = "SEED " + seed + "  DONGU " + m.LoopCount + "  YOL " + m.CriticalPathCells;
             Text(px, w, h, label, x0 + 2, y0 - labelH + 2, 1,
-                 d.Validation.IsValid ? Sub : Fail);
+                 d.Validation.IsValid ? Sub : Fail, cell);
         }
 
         // Başlık: görselin iddiası
         Text(px, w, h, "PROCEDURAL LEVEL GENERATION - 16 SEED, 16 HARITA",
-             pad, h - 30, 3, Title);
+             pad, h - 30, 3, Title, w - pad * 2);
         Text(px, w, h, "AYNI KOD, AYNI KURALLAR. HEPSI DOGRULAMADAN GECTI: " +
                        (16 - invalid) + "/16 GECERLI",
-             pad, h - 52, 2, invalid == 0 ? Good : Fail);
+             pad, h - 52, 2, invalid == 0 ? Good : Fail, w - pad * 2);
         Text(px, w, h, "DEGISEN: DONGU " + minLoop + "-" + maxLoop +
                        "   KRITIK YOL " + minPath + "-" + maxPath + " HUCRE" +
                        "   SABIT: ODA SAYISI 12",
-             pad, h - 72, 2, Sub);
+             pad, h - 72, 2, Sub, w - pad * 2);
 
         // Alt açıklama: renkler ne demek
-        Text(px, w, h, "YESIL NOKTA = BASLANGIC    KIRMIZI = BOSS/CIKIS    SARI = HAZINE" +
-                       "    KUCUK NOKTALAR = DUSMAN VE ODUL",
-             pad, 12, 2, Sub);
+        Text(px, w, h, "YESIL = BASLANGIC   KIRMIZI = BOSS/CIKIS   SARI = HAZINE   " +
+                       "NOKTALAR = DUSMAN VE ODUL",
+             pad, 12, 2, Sub, w - pad * 2);
 
         Save(px, w, h, "galeri_16_seed.png");
     }
@@ -133,15 +135,16 @@ public static class PCGExport
 
         string err = rep.Errors.Count > 0 ? rep.Errors[0] : "-";
         SaveStrip(new[] { a, b, c },
+                  new[] { "1. URETILEN HARITA", "2. KORIDOR KAPATILDI", "3. YENIDEN URETILDI" },
                   new[]
                   {
-                      "1. URETILEN HARITA - TEK BOLGE, DOGRULAMA GECTI",
-                      "2. TEK BIR KORIDOR KAPATILDI - KOPAN BOLGE KIRMIZI",
-                      "3. YENIDEN URETILDI - TEKRAR GECERLI",
+                      "TEK BOLGE - DOGRULAMA GECTI",
+                      "KOPAN BOLGE KIRMIZI - " + rep.Errors.Count + " HATA",
+                      "TEKRAR GECERLI",
                   },
                   new[] { Good, Fail, Good },
-                  "DOGRULAYICI NE YAPAR: HARITA OYNANAMAZ HALE GELIRSE YAKALAR VE YENI DENEME ISTER" +
-                  "   -   BOLGE " + before + " -> " + broken + ", " + rep.Errors.Count + " HATA",
+                  "DOGRULAYICI HARITA OYNANAMAZ HALE GELIRSE YAKALAR VE YENI DENEME ISTER" +
+                  "   -   BOLGE " + before + " -> " + broken,
                   "dogrulama_once_sonra.png");
 
         Object.DestroyImmediate(a); Object.DestroyImmediate(b); Object.DestroyImmediate(c);
@@ -178,8 +181,17 @@ public static class PCGExport
         return px;
     }
 
-    static void Text(Color32[] px, int w, int h, string body, int x, int y, int scale, Color32 col)
+    /// <summary>
+    /// maxWidth verilirse yazı sığana kadar küçültülür. Sabit ölçekle yazınca
+    /// başlıklar yan panele taşıp birbirinin üstüne biniyordu; metin uzunluğu
+    /// ölçülen sayılara bağlı olduğu için elle kısaltmak yetmiyor.
+    /// </summary>
+    static void Text(Color32[] px, int w, int h, string body, int x, int y, int scale, Color32 col,
+                     int maxWidth = 0)
     {
+        if (maxWidth > 0)
+            while (scale > 1 && PixelFont.Width(body, scale) > maxWidth) scale--;
+
         PixelFont.Draw(body, x, y, scale, delegate (int dx, int dy)
         {
             if (dx < 0 || dy < 0 || dx >= w || dy >= h) return;
@@ -199,10 +211,10 @@ public static class PCGExport
             }
     }
 
-    static void SaveStrip(Texture2D[] parts, string[] captions, Color32[] colors,
+    static void SaveStrip(Texture2D[] parts, string[] captions, string[] details, Color32[] colors,
                           string footer, string file)
     {
-        const int pad = 16, capH = 26, footH = 30;
+        const int pad = 16, capH = 44, footH = 30;
         int w = pad, mapH = 0;
         foreach (Texture2D t in parts) { w += t.width + pad; if (t.height > mapH) mapH = t.height; }
         int h = mapH + capH + footH + pad * 2;
@@ -214,11 +226,12 @@ public static class PCGExport
         {
             int y = h - pad - capH - parts[i].height;
             Blit(px, w, h, parts[i], x, y);
-            Text(px, w, h, captions[i], x, h - pad - 16, 2, colors[i]);
+            Text(px, w, h, captions[i], x, h - pad - 16, 2, colors[i], parts[i].width);
+            Text(px, w, h, details[i], x, h - pad - 32, 1, Sub, parts[i].width);
             x += parts[i].width + pad;
         }
 
-        Text(px, w, h, footer, pad, 14, 2, Sub);
+        Text(px, w, h, footer, pad, 14, 2, Sub, w - pad * 2);
         Save(px, w, h, file);
     }
 
