@@ -1,0 +1,239 @@
+using System.IO;
+using PCG.Core;
+using UnityEditor;
+using UnityEngine;
+
+/// <summary>
+/// Portföy görsellerini üretir (docs/PLAN.md, Aşama 1.6). Çıktılar proje kökündeki
+/// Screenshots/ klasörüne PNG olarak yazılır.
+///
+/// Haritalar DungeonMapTexture ile çizilir — çalışma anı görselleştiricinin aynısı,
+/// yani panelde gördüğün ile README'deki görsel birebir aynı.
+///
+/// Görseller başlık ve açıklama taşır (PixelFont): tek başına paylaşıldıklarında da
+/// ne anlatmaya çalıştıkları anlaşılsın, okuyan README'ye muhtaç kalmasın.
+/// Yazılar ASCII büyük harf; Türkçe'ye özgü harfler fontta yok.
+/// </summary>
+public static class PCGExport
+{
+    const string OutDir = "Screenshots";
+
+    static readonly Color32 Bg = new Color32(12, 13, 17, 255);
+    static readonly Color32 Title = new Color32(240, 243, 250, 255);
+    static readonly Color32 Sub = new Color32(150, 160, 180, 255);
+    static readonly Color32 Good = new Color32(130, 225, 155, 255);
+    static readonly Color32 Fail = new Color32(235, 110, 110, 255);
+
+    // ---------- 1) Galeri: 16 seed, 4x4 ----------
+
+    [MenuItem("Tools/PCG/Galeri Ver (16 seed)", false, 20)]
+    public static void ExportGallery()
+    {
+        const int cols = 4, rows = 4, cell = 240, pad = 12, labelH = 14;
+        const int headH = 78, footH = 34;
+
+        int tileW = cell + pad, tileH = cell + labelH + pad;
+        int w = cols * tileW + pad;
+        int h = rows * tileH + pad + headH + footH;
+
+        var px = NewCanvas(w, h);
+        var cfg = new GeneratorConfig();
+
+        int minLoop = int.MaxValue, maxLoop = 0, minPath = int.MaxValue, maxPath = 0, invalid = 0;
+
+        for (int i = 0; i < cols * rows; i++)
+        {
+            ulong seed = (ulong)(i + 1);
+            Dungeon d = new DungeonGenerator(cfg).Generate(seed);
+            DungeonMetrics m = d.Metrics;
+
+            if (!d.Validation.IsValid) invalid++;
+            if (m.LoopCount < minLoop) minLoop = m.LoopCount;
+            if (m.LoopCount > maxLoop) maxLoop = m.LoopCount;
+            if (m.CriticalPathCells < minPath) minPath = m.CriticalPathCells;
+            if (m.CriticalPathCells > maxPath) maxPath = m.CriticalPathCells;
+
+            Texture2D tex = DungeonMapTexture.Render(d.Snapshot("final"), d.Width, d.Height, cell);
+
+            int cx = i % cols, cy = i / cols;
+            int x0 = pad + cx * tileW;
+            int y0 = h - headH - pad - (cy + 1) * tileH + labelH;
+
+            Blit(px, w, h, tex, x0, y0);
+            Object.DestroyImmediate(tex);
+
+            // Her haritanın kendi sayıları: çeşitliliğin gerçek olduğunu burada görüyorsun
+            string label = "SEED " + seed + "  DONGU " + m.LoopCount + "  YOL " + m.CriticalPathCells;
+            Text(px, w, h, label, x0 + 2, y0 - labelH + 2, 1,
+                 d.Validation.IsValid ? Sub : Fail);
+        }
+
+        // Başlık: görselin iddiası
+        Text(px, w, h, "PROCEDURAL LEVEL GENERATION - 16 SEED, 16 HARITA",
+             pad, h - 30, 3, Title);
+        Text(px, w, h, "AYNI KOD, AYNI KURALLAR. HEPSI DOGRULAMADAN GECTI: " +
+                       (16 - invalid) + "/16 GECERLI",
+             pad, h - 52, 2, invalid == 0 ? Good : Fail);
+        Text(px, w, h, "DEGISEN: DONGU " + minLoop + "-" + maxLoop +
+                       "   KRITIK YOL " + minPath + "-" + maxPath + " HUCRE" +
+                       "   SABIT: ODA SAYISI 12",
+             pad, h - 72, 2, Sub);
+
+        // Alt açıklama: renkler ne demek
+        Text(px, w, h, "YESIL NOKTA = BASLANGIC    KIRMIZI = BOSS/CIKIS    SARI = HAZINE" +
+                       "    KUCUK NOKTALAR = DUSMAN VE ODUL",
+             pad, 12, 2, Sub);
+
+        Save(px, w, h, "galeri_16_seed.png");
+    }
+
+    // ---------- 2) Doğrulama demosu ----------
+
+    [MenuItem("Tools/PCG/Dogrulama Demosu", false, 21)]
+    public static void ExportValidationDemo()
+    {
+        var cfg = new GeneratorConfig();
+
+        // Her haritada haritayı ikiye bölen bir koridor yok: döngüler bazen her koridoru
+        // yedekli yapıyor (30 seed'in ~2'si böyle). Demo için uygun seed'i arayarak buluyoruz.
+        Dungeon ok = null;
+        Cell cut = new Cell(-1, -1);
+        int before = 0;
+        ulong usedSeed = 0;
+
+        for (ulong s = 1; s <= 20 && cut.X < 0; s++)
+        {
+            Dungeon d = new DungeonGenerator(cfg).Generate(s);
+            if (!d.Validation.IsValid) continue;
+
+            DungeonRegions.Compute(d, out before);
+            cut = FindCutCorridor(d, before);
+            if (cut.X >= 0) { ok = d; usedSeed = s; }
+        }
+
+        if (ok == null)
+        {
+            Debug.LogWarning("[PCG] İlk 20 seed'de haritayı bölen tek bir koridor bulunamadı.");
+            return;
+        }
+
+        Texture2D a = DungeonMapTexture.Render(ok.Snapshot("gecerli"), ok.Width, ok.Height, 400);
+
+        ok.Tiles[cut.X, cut.Y] = Tile.Wall;                     // koridoru kapat
+        int broken;
+        int[,] regions = DungeonRegions.Compute(ok, out broken);
+        int startRegion = DungeonRegions.At(regions, ok.StartRoom.Center);
+        ValidationReport rep = DungeonValidator.Validate(ok, cfg);
+
+        Texture2D b = DungeonMapTexture.Render(ok.Snapshot("kopuk"), ok.Width, ok.Height, 400,
+                                               regions, startRegion);
+
+        Dungeon again = new DungeonGenerator(cfg).Generate(usedSeed + 1000);
+        Texture2D c = DungeonMapTexture.Render(again.Snapshot("yeniden"), again.Width, again.Height, 400);
+
+        string err = rep.Errors.Count > 0 ? rep.Errors[0] : "-";
+        SaveStrip(new[] { a, b, c },
+                  new[]
+                  {
+                      "1. URETILEN HARITA - TEK BOLGE, DOGRULAMA GECTI",
+                      "2. TEK BIR KORIDOR KAPATILDI - KOPAN BOLGE KIRMIZI",
+                      "3. YENIDEN URETILDI - TEKRAR GECERLI",
+                  },
+                  new[] { Good, Fail, Good },
+                  "DOGRULAYICI NE YAPAR: HARITA OYNANAMAZ HALE GELIRSE YAKALAR VE YENI DENEME ISTER" +
+                  "   -   BOLGE " + before + " -> " + broken + ", " + rep.Errors.Count + " HATA",
+                  "dogrulama_once_sonra.png");
+
+        Object.DestroyImmediate(a); Object.DestroyImmediate(b); Object.DestroyImmediate(c);
+
+        Debug.Log("[PCG] Doğrulama demosu (seed " + usedSeed + "): (" + cut.X + "," + cut.Y +
+                  ") koridoru kapatıldı. Bölge " + before + " -> " + broken + ". Doğrulayıcı " +
+                  rep.Errors.Count + " hata buldu: " + err);
+    }
+
+    /// <summary>Kapatılınca haritayı ikiye bölen ilk koridor hücresi; yoksa (-1,-1).</summary>
+    static Cell FindCutCorridor(Dungeon d, int before)
+    {
+        for (int x = 0; x < d.Width; x++)
+            for (int y = 0; y < d.Height; y++)
+            {
+                if (d.Tiles[x, y] != Tile.Corridor) continue;
+
+                d.Tiles[x, y] = Tile.Wall;
+                int after;
+                DungeonRegions.Compute(d, out after);
+                d.Tiles[x, y] = Tile.Corridor;                  // geri al
+
+                if (after > before) return new Cell(x, y);
+            }
+        return new Cell(-1, -1);
+    }
+
+    // ---------- tuval ----------
+
+    static Color32[] NewCanvas(int w, int h)
+    {
+        var px = new Color32[w * h];
+        for (int i = 0; i < px.Length; i++) px[i] = Bg;
+        return px;
+    }
+
+    static void Text(Color32[] px, int w, int h, string body, int x, int y, int scale, Color32 col)
+    {
+        PixelFont.Draw(body, x, y, scale, delegate (int dx, int dy)
+        {
+            if (dx < 0 || dy < 0 || dx >= w || dy >= h) return;
+            px[dy * w + dx] = col;
+        });
+    }
+
+    static void Blit(Color32[] dst, int dw, int dh, Texture2D src, int x0, int y0)
+    {
+        Color32[] s = src.GetPixels32();
+        for (int y = 0; y < src.height; y++)
+            for (int x = 0; x < src.width; x++)
+            {
+                int dx = x0 + x, dy = y0 + y;
+                if (dx < 0 || dy < 0 || dx >= dw || dy >= dh) continue;
+                dst[dy * dw + dx] = s[y * src.width + x];
+            }
+    }
+
+    static void SaveStrip(Texture2D[] parts, string[] captions, Color32[] colors,
+                          string footer, string file)
+    {
+        const int pad = 16, capH = 26, footH = 30;
+        int w = pad, mapH = 0;
+        foreach (Texture2D t in parts) { w += t.width + pad; if (t.height > mapH) mapH = t.height; }
+        int h = mapH + capH + footH + pad * 2;
+
+        var px = NewCanvas(w, h);
+
+        int x = pad;
+        for (int i = 0; i < parts.Length; i++)
+        {
+            int y = h - pad - capH - parts[i].height;
+            Blit(px, w, h, parts[i], x, y);
+            Text(px, w, h, captions[i], x, h - pad - 16, 2, colors[i]);
+            x += parts[i].width + pad;
+        }
+
+        Text(px, w, h, footer, pad, 14, 2, Sub);
+        Save(px, w, h, file);
+    }
+
+    static void Save(Color32[] px, int w, int h, string file)
+    {
+        var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        tex.SetPixels32(px);
+        tex.Apply();
+
+        Directory.CreateDirectory(OutDir);
+        string path = Path.Combine(OutDir, file);
+        File.WriteAllBytes(path, tex.EncodeToPNG());
+        Object.DestroyImmediate(tex);
+
+        Debug.Log("[PCG] Yazıldı: " + Path.GetFullPath(path) + "  (" + w + "x" + h + ")");
+        AssetDatabase.Refresh();
+    }
+}

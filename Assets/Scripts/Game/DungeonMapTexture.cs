@@ -35,16 +35,29 @@ public static class DungeonMapTexture
     /// </summary>
     public static Texture2D Render(DungeonStep step, int gridW, int gridH, int targetPixels)
     {
+        return Render(step, gridW, gridH, targetPixels, null, -1);
+    }
+
+    /// <summary>
+    /// Bölge katmanıyla çizim.
+    ///   regions == null      : normal görünüm
+    ///   focusRegion &lt; 0    : her bölge ayrı renk (bölge ID görselleştirmesi)
+    ///   focusRegion &gt;= 0   : o bölge normal, kopan parçalar kırmızı (doğrulama demosu)
+    /// </summary>
+    public static Texture2D Render(DungeonStep step, int gridW, int gridH, int targetPixels,
+                                   int[,] regions, int focusRegion)
+    {
         int scale = Mathf.Max(2, targetPixels / Mathf.Max(gridW, gridH));
         int w = gridW * scale, h = gridH * scale;
 
         var px = new Color32[w * h];
         for (int i = 0; i < px.Length; i++) px[i] = Bg;
 
-        // Önce oda dikdörtgenleri: 1. adımda Tiles henüz boş (Carve çalışmadı),
-        // odalar yine de görünsün. Sonraki adımlarda gerçek tile'lar üzerine yazar.
+        // Oda dikdörtgenleri önce: odalar artık 1. adımda zaten kazılı oluyor, ama
+        // Tiles'ı boş gelen bir adım eklenirse oda şekilleri yine de görünsün.
         DrawRoomRects(px, w, step, gridW, gridH, scale);
         DrawTiles(px, w, step, gridW, gridH, scale);
+        if (regions != null) DrawRegions(px, w, step, gridW, gridH, scale, regions, focusRegion);
 
         // Sıra önemli: adaylar en altta, MST üstünde, döngüler en üstte
         DrawEdges(px, w, h, step.Candidate, step, scale, CandidateCol, 1);
@@ -77,6 +90,34 @@ public static class DungeonMapTexture
                 }
                 FillCell(px, w, gx, gy, scale, c);
             }
+    }
+
+    static readonly Color32 BrokenCol = new Color32(205, 55, 55, 255);   // kopan parça
+
+    static void DrawRegions(Color32[] px, int w, DungeonStep step, int gw, int gh, int scale,
+                            int[,] regions, int focusRegion)
+    {
+        for (int gx = 0; gx < gw; gx++)
+            for (int gy = 0; gy < gh; gy++)
+            {
+                int id = regions[gx, gy];
+                if (id < 0) continue;                       // yürünemez hücre
+
+                if (focusRegion >= 0)
+                {
+                    if (id == focusRegion) continue;        // ana bölge olduğu gibi kalsın
+                    FillCell(px, w, gx, gy, scale, BrokenCol);
+                }
+                else FillCell(px, w, gx, gy, scale, RegionColor(id));
+            }
+    }
+
+    /// <summary>Bölge başına ayrışık renk: altın oran adımıyla ton seçilir, komşular karışmaz.</summary>
+    static Color32 RegionColor(int id)
+    {
+        float hue = (id * 0.6180339887f) % 1f;
+        Color c = Color.HSVToRGB(hue, 0.50f, 0.80f);
+        return new Color32((byte)(c.r * 255), (byte)(c.g * 255), (byte)(c.b * 255), 255);
     }
 
     static void DrawRoomRects(Color32[] px, int w, DungeonStep step, int gw, int gh, int scale)

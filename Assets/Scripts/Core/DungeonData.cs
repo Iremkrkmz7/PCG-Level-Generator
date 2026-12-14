@@ -157,6 +157,23 @@ namespace PCG.Core
 
         public Dungeon(int w, int h) { Width = w; Height = h; Tiles = new Tile[w, h]; }
 
+        /// <summary>
+        /// Haritanın o anki halinden bir anlık görüntü üretir. Üretici aşama yakalarken
+        /// kullanıyor; dışa aktarım da bitmiş haritadan tek adım çıkarmak için çağırıyor.
+        /// Tiles kopyalanır çünkü üretici aynı diziyi değiştirmeye devam ediyor.
+        /// </summary>
+        public DungeonStep Snapshot(string name)
+        {
+            var step = new DungeonStep { Name = name, Tiles = (Tile[,])Tiles.Clone() };
+            foreach (var r in Rooms)
+                step.Rooms.Add(new RoomShot { X = r.X, Y = r.Y, W = r.W, H = r.H, Type = r.Type, Center = r.Center });
+            step.Candidate.AddRange(CandidateEdges);
+            step.Mst.AddRange(MstEdges);
+            step.Loop.AddRange(LoopEdges);
+            step.Spawns.AddRange(Spawns);
+            return step;
+        }
+
         public bool InBounds(int x, int y) { return x >= 0 && y >= 0 && x < Width && y < Height; }
 
         public bool IsWalkable(int x, int y)

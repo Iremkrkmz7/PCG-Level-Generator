@@ -42,6 +42,7 @@ public class DungeonDebugUI : MonoBehaviour
     private int stepIndex;
     private int shownStep = -1;
     private ulong shownSeed;
+    private bool showRegions;
     private bool playing;
     private float playTimer;
     private InputField seedField;
@@ -104,11 +105,18 @@ public class DungeonDebugUI : MonoBehaviour
         shownStep = stepIndex;
 
         if (mapTexture != null) Destroy(mapTexture);            // önceki dokuyu sızdırma
-        mapTexture = DungeonMapTexture.Render(d.Steps[stepIndex], d.Width, d.Height, 380);
+        DungeonStep step = d.Steps[stepIndex];
+        int[,] regions = null;
+        int regionCount = 0;
+        if (showRegions) regions = DungeonRegions.Compute(step.Tiles, d.Width, d.Height, out regionCount);
+        
+        // focusRegion -1: her bolge ayri renk (kopuk parca vurgusu disa aktarimda kullaniliyor)
+        mapTexture = DungeonMapTexture.Render(step, d.Width, d.Height, 380, regions, -1);
         mapImage.texture = mapTexture;
         mapImage.enabled = true;
 
-        stepLabel.text = d.Steps[stepIndex].Name + "   (" + (stepIndex + 1) + "/" + count + ")";
+        stepLabel.text = step.Name + "   (" + (stepIndex + 1) + "/" + count + ")"
+                         + (showRegions ? "   bolge: " + regionCount : "");
     }
 
     LevelManager Level
@@ -183,7 +191,7 @@ public class DungeonDebugUI : MonoBehaviour
 
     void BuildMapPanel(Canvas canvas)
     {
-        mapPanel = MakeBoxRight(canvas.transform, new Vector2(-16f, -16f), new Vector2(404f, 476f),
+        mapPanel = MakeBoxRight(canvas.transform, new Vector2(-16f, -16f), new Vector2(404f, 512f),
                                 new Color(0.06f, 0.07f, 0.10f, 0.97f));
 
         stepLabel = MakeText(mapPanel.transform, -10f, 24f, 15, Color.white, "");
@@ -204,6 +212,8 @@ public class DungeonDebugUI : MonoBehaviour
         AddSmallButton(mapPanel.transform, 12f, y, 92f, "< Geri", delegate { Step(-1); });
         AddSmallButton(mapPanel.transform, 110f, y, 184f, "Oynat / Duraklat", delegate { playing = !playing; });
         AddSmallButton(mapPanel.transform, 300f, y, 92f, "İleri >", delegate { Step(1); });
+        AddSmallButton(mapPanel.transform, 12f, y - 34f, 380f, "Bolgeleri goster / gizle",
+                       delegate { showRegions = !showRegions; shownStep = -1; });
     }
 
     void Step(int delta)

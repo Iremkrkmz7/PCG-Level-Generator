@@ -28,7 +28,8 @@ Core testleri: determinizm OK, çeşitlilik OK, 1000 seed'de invalid=0 (avg 0.59
       `Tools/CoreTests/Program.cs` Unity'siz hızlı kontrol için duruyor.
       `PCG.Core.asmdef` → `noEngineReferences: true`: Core'da `using UnityEngine`
       artık derleme hatası, sadece kural değil.
-- [ ] Delaunay üçgenleme (Bowyer–Watson) → MST bunun üstünden; döngü kenarları Delaunay'den seçilsin.
+- [x] Delaunay üçgenleme (Bowyer–Watson) → MST bunun üstünden; döngü kenarları Delaunay'den.
+      Ölçüm (500 seed): 40 birimden uzun kenar %3.7 → %1.7, koridor hücresi 159 → 130.
 - [ ] Opsiyonel: TinyKeep tarzı oda ayrıştırma (separation) alternatif yerleştirici olarak (`IRoomPlacer` arayüzü).
 - [x] Koridorları A* ile aç. `CorridorPathfinder`: maliyet modeli yolu belirliyor —
       mevcut koridor ucuz, koridora bitişik boş hücre pahalı, yabancı oda çok pahalı.
@@ -49,7 +50,16 @@ Core testleri: determinizm OK, çeşitlilik OK, 1000 seed'de invalid=0 (avg 0.59
       Seed kuralı: sayı yazılırsa doğrudan seed, metin yazılırsa hash'lenir —
       böylece panelde görünen run seed geri yazılıp aynı koşu üretilebiliyor.
       İki buton da koşuyu 1. level'dan başlatır (run seed tüm koşuyu belirler).
-- [ ] Bölge ID görselleştirmesi (flood fill bağlı bileşenler).
+- [x] Bölge ID görselleştirmesi: `DungeonRegions` flood fill ile bağlı bileşenler,
+      her bölge ayrı renk. F1 panelinde "Bölgeleri göster / gizle". Geçerli harita
+      her zaman tek bölge — 30 seed'de doğrulandı.
+- [x] **Galeri:** `Tools > PCG > Galeri Ver (16 seed)` → `Screenshots/galeri_16_seed.png`,
+      4×4 grid, her hücrede seed numarası (geçerliyse yeşil, değilse kırmızı).
+- [x] **Doğrulama demosu:** `Tools > PCG > Dogrulama Demosu` → haritayı ikiye bölen bir
+      koridoru kapatır, kopan bölgeleri kırmızı çizer, doğrulayıcı hatalarını Console'a
+      yazar, yeniden üretilmiş geçerli haritayı yanına koyar. Önce/sonra şeridi +
+      3 ayrı PNG. Not: her haritada kesen koridor yok (döngüler yedek yol bırakıyor,
+      30 seed'in ~2'si böyle) — demo uygun seed'i kendisi arıyor.
 
 **Portföy:** algoritma aşamaları, seed arayüzü, doğrulama sonuçları.
 

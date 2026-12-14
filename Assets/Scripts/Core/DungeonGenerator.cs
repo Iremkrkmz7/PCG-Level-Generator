@@ -55,6 +55,11 @@ namespace PCG.Core
 
             PlaceRooms(d, rng.Fork("rooms"));
             if (d.Rooms.Count < 2) return d;
+
+            // Odalar burada kazılıyor (koridorlardan önce) ki 1. adımın anlık görüntüsünde
+            // gerçek oda zeminleri olsun. Bölge görselleştirmesi ancak böyle anlam kazanıyor:
+            // 12 ayrı bölge -> koridorlar açılınca 1 bölge.
+            CarveRooms(d);
             Capture(d, "1. Odalar");
 
             ConnectRooms(d, rng.Fork("edges"));          // içinde Delaunay/MST/Döngü yakalanıyor
@@ -79,15 +84,7 @@ namespace PCG.Core
         private void Capture(Dungeon d, string name)
         {
             if (!_cfg.CaptureSteps) return;
-
-            var step = new DungeonStep { Name = name, Tiles = (Tile[,])d.Tiles.Clone() };
-            foreach (var r in d.Rooms)
-                step.Rooms.Add(new RoomShot { X = r.X, Y = r.Y, W = r.W, H = r.H, Type = r.Type, Center = r.Center });
-            step.Candidate.AddRange(d.CandidateEdges);
-            step.Mst.AddRange(d.MstEdges);
-            step.Loop.AddRange(d.LoopEdges);
-            step.Spawns.AddRange(d.Spawns);
-            d.Steps.Add(step);
+            d.Steps.Add(d.Snapshot(name));
         }
 
         // ---------- 1) Oda yerleştirme ----------
@@ -207,6 +204,15 @@ namespace PCG.Core
             d.Rooms[e.B].Neighbors.Add(e.A);
         }
 
+        /// <summary>Oda dikdörtgenlerini grid'e zemin olarak işler. Koridorlardan önce çalışır.</summary>
+        private static void CarveRooms(Dungeon d)
+        {
+            foreach (var r in d.Rooms)
+                for (int x = r.X; x < r.X + r.W; x++)
+                    for (int y = r.Y; y < r.Y + r.H; y++)
+                        d.Tiles[x, y] = Tile.Floor;
+        }
+
         // ---------- 3) Grid'e işleme ----------
         private void Carve(Dungeon d, Rng rng)
         {
@@ -219,10 +225,7 @@ namespace PCG.Core
             foreach (var r in d.Rooms)
                 for (int x = r.X; x < r.X + r.W; x++)
                     for (int y = r.Y; y < r.Y + r.H; y++)
-                    {
-                        d.Tiles[x, y] = Tile.Floor;
                         roomAt[x, y] = r.Id;
-                    }
 
             // Koridorlar A* ile açılır. Kenar sırası sabit olduğu için sonuç deterministik;
             // sıra önemli çünkü her yol kendinden öncekileri yeniden kullanabiliyor.
