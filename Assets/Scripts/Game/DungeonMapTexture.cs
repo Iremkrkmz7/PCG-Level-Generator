@@ -47,7 +47,25 @@ public static class DungeonMapTexture
     public static Texture2D Render(DungeonStep step, int gridW, int gridH, int targetPixels,
                                    int[,] regions, int focusRegion)
     {
-        int scale = Mathf.Max(2, targetPixels / Mathf.Max(gridW, gridH));
+        return Render(step, gridW, gridH, targetPixels, regions, focusRegion, true, false);
+    }
+
+    /// <summary>
+    /// showGraph: Delaunay/MST/döngü çizgileri. Aşama görselleştiricide açık (orada
+    ///   anlatılan şey graf), dışa aktarılan galeri/demo görsellerinde kapalı — orada
+    ///   konu bitmiş zindan, çizgiler haritayı okunmaz hale getiriyordu.
+    /// crop: boş kenarları atar. Haritaların kaplaması ~%19, yani çerçevenin çoğu
+    ///   siyahtı; kırpınca aynı piksel bütçesine çok daha büyük zindan sığıyor.
+    /// </summary>
+    public static Texture2D Render(DungeonStep step, int gridW, int gridH, int targetPixels,
+                                   int[,] regions, int focusRegion, bool showGraph, bool crop)
+    {
+        int cx0 = 0, cy0 = 0, cw = gridW, ch = gridH;
+        if (crop) Bounds(step, gridW, gridH, out cx0, out cy0, out cw, out ch);
+
+        // Ölçek kırpılmış alana göre, çizim tam grid üzerine: böylece yardımcıların
+        // koordinat hesabı değişmiyor, kırpma en sonda piksel kopyasıyla yapılıyor.
+        int scale = Mathf.Max(2, targetPixels / Mathf.Max(cw, ch));
         int w = gridW * scale, h = gridH * scale;
 
         var px = new Color32[w * h];
@@ -60,12 +78,17 @@ public static class DungeonMapTexture
         if (regions != null) DrawRegions(px, w, step, gridW, gridH, scale, regions, focusRegion);
 
         // Sıra önemli: adaylar en altta, MST üstünde, döngüler en üstte
-        DrawEdges(px, w, h, step.Candidate, step, scale, CandidateCol, 1);
-        DrawEdges(px, w, h, step.Mst, step, scale, MstCol, 2);
-        DrawEdges(px, w, h, step.Loop, step, scale, LoopCol, 2);
+        if (showGraph)
+        {
+            DrawEdges(px, w, h, step.Candidate, step, scale, CandidateCol, 1);
+            DrawEdges(px, w, h, step.Mst, step, scale, MstCol, 2);
+            DrawEdges(px, w, h, step.Loop, step, scale, LoopCol, 2);
+        }
 
         DrawSpawns(px, w, h, step, scale);
         DrawRoomMarkers(px, w, h, step, scale);
+
+        if (crop) { px = Crop(px, w, h, cx0 * scale, cy0 * scale, cw * scale, ch * scale); w = cw * scale; h = ch * scale; }
 
         var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
         tex.filterMode = FilterMode.Point;      // hücreler keskin kalsın, bulanıklaşmasın
@@ -73,6 +96,39 @@ public static class DungeonMapTexture
         tex.SetPixels32(px);
         tex.Apply();
         return tex;
+    }
+
+    /// <summary>Dolu hücreleri çevreleyen kutu (1 hücre pay ile).</summary>
+    static void Bounds(DungeonStep step, int gw, int gh, out int x0, out int y0, out int w, out int h)
+    {
+        int minX = gw, minY = gh, maxX = -1, maxY = -1;
+        for (int x = 0; x < gw; x++)
+            for (int y = 0; y < gh; y++)
+            {
+                if (step.Tiles[x, y] == Tile.Empty) continue;
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+            }
+
+        if (maxX < 0) { x0 = 0; y0 = 0; w = gw; h = gh; return; }   // hiç dolu hücre yok
+
+        minX = Mathf.Max(0, minX - 1); minY = Mathf.Max(0, minY - 1);
+        maxX = Mathf.Min(gw - 1, maxX + 1); maxY = Mathf.Min(gh - 1, maxY + 1);
+        x0 = minX; y0 = minY; w = maxX - minX + 1; h = maxY - minY + 1;
+    }
+
+    static Color32[] Crop(Color32[] src, int sw, int sh, int x0, int y0, int w, int h)
+    {
+        var dst = new Color32[w * h];
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                int sx = x0 + x, sy = y0 + y;
+                dst[y * w + x] = (sx >= 0 && sy >= 0 && sx < sw && sy < sh) ? src[sy * sw + sx] : Bg;
+            }
+        return dst;
     }
 
     static void DrawTiles(Color32[] px, int w, DungeonStep step, int gw, int gh, int scale)

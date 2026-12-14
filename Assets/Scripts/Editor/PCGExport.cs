@@ -53,7 +53,7 @@ public static class PCGExport
             if (m.CriticalPathCells < minPath) minPath = m.CriticalPathCells;
             if (m.CriticalPathCells > maxPath) maxPath = m.CriticalPathCells;
 
-            Texture2D tex = DungeonMapTexture.Render(d.Snapshot("final"), d.Width, d.Height, cell);
+            Texture2D tex = DungeonMapTexture.Render(d.Snapshot("final"), d.Width, d.Height, cell, null, -1, false, true);
 
             int cx = i % cols, cy = i / cols;
             int x0 = pad + cx * tileW;
@@ -117,7 +117,7 @@ public static class PCGExport
             return;
         }
 
-        Texture2D a = DungeonMapTexture.Render(ok.Snapshot("gecerli"), ok.Width, ok.Height, 400);
+        Texture2D a = DungeonMapTexture.Render(ok.Snapshot("gecerli"), ok.Width, ok.Height, 400, null, -1, false, true);
 
         ok.Tiles[cut.X, cut.Y] = Tile.Wall;                     // koridoru kapat
         int broken;
@@ -126,10 +126,10 @@ public static class PCGExport
         ValidationReport rep = DungeonValidator.Validate(ok, cfg);
 
         Texture2D b = DungeonMapTexture.Render(ok.Snapshot("kopuk"), ok.Width, ok.Height, 400,
-                                               regions, startRegion);
+                                               regions, startRegion, false, true);
 
         Dungeon again = new DungeonGenerator(cfg).Generate(usedSeed + 1000);
-        Texture2D c = DungeonMapTexture.Render(again.Snapshot("yeniden"), again.Width, again.Height, 400);
+        Texture2D c = DungeonMapTexture.Render(again.Snapshot("yeniden"), again.Width, again.Height, 400, null, -1, false, true);
 
         string err = rep.Errors.Count > 0 ? rep.Errors[0] : "-";
         SaveStrip(new[] { a, b, c },
