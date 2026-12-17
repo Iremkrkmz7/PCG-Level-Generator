@@ -11,7 +11,10 @@ Her aşamanın sonunda portföy için bir ekran/GIF çıkmalı.
 - [x] Eski `LevelGenerator.cs` / `LevelData.cs` kaldır; `Assets/Scripts` v2 dosyalarını yerleştir. *(kök `Coin.cs`/`Player.cs` de silindi, `NPC.cs` Game/ altına taşındı)*
 - [x] Sahne kurulumu: `Dungeon` objesi (DungeonBuilder + NavMeshSurface), `GameManager` (LevelManager), prefablar (floor, wall, exit, coin, enemy). *(tek tık: Tools > PCG > Sahneyi Kur; elle rehber: `docs/SAHNE-KURULUMU.md`)*
 - [x] Play → harita oluşuyor, oyuncu Start odasında, 4 level sırayla yükleniyor.
-      *(Console'dan doğrulandı: 4 ardışık `valid=True`, oda sayısı 14→16→18→20 büyüyor.)*
+      *(Console'dan doğrulandı: 4 ardışık `valid=True`. Ölçülen ilerleme —
+      harita 64→72→80→88, oda 12→14→16→18, düşman 18→24→38→53.
+      `LevelManager.ConfigForLevel` her level'da MaxRooms +2, Width/Height +8,
+      EnemyBase +0.3, EnemyPerDifficulty +0.5 yapıyor.)*
 - [ ] Oynanış doğrulaması eksik: tıkla-yürü, coin toplama, Game Over akışı
       el ile teyit edilmedi — oyuncu başlangıçta ölüyor (aşağıdaki bilinen sorun).
 

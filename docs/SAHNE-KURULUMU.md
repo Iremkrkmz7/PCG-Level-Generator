@@ -187,6 +187,7 @@ Play'e bas, Console'da:
 
 ## Bilinen sınır
 
-Her hücre ayrı GameObject. 64×64'te ~2000, level 4'te (88×88) ~4000 obje oluşuyor.
+Her zemin ve duvar hücresi ayrı GameObject. Ölçülen (50 seed ortalaması):
+level 1 (64×64) **1364** obje, level 4 (88×88) **2168** obje.
 Editor'da oynanır ama level geçişinde gözle görülür bir takılma olabilir.
 Aşama 5'te mesh birleştirme / autotile ile çözülecek.
