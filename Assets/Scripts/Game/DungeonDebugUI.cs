@@ -45,6 +45,8 @@ public class DungeonDebugUI : MonoBehaviour
     private bool showRegions;
     private bool showGraph;            // harita yerine gorev grafi
     private MissionGraph mission;
+    private RectTransform playerDot;   // haritada oyuncunun yeri
+    private int shownRoom = -2;        // grafta vurgulanan dugum
     private bool playing;
     private float playTimer;
     private InputField seedField;
@@ -78,7 +80,7 @@ public class DungeonDebugUI : MonoBehaviour
     /// <summary>Aşama görselleştirici: adım seçimi, oynatma ve dokunun yeniden çizimi.</summary>
     void RefreshMap()
     {
-        if (showGraph) { RefreshMissionGraph(); return; }
+        if (showGraph) { if (playerDot != null) playerDot.gameObject.SetActive(false); RefreshMissionGraph(); return; }
 
         LevelManager lm = Level;
         Dungeon d = (lm != null && lm.builder != null) ? lm.builder.Current : null;
@@ -119,6 +121,8 @@ public class DungeonDebugUI : MonoBehaviour
         mapImage.texture = mapTexture;
         mapImage.enabled = true;
 
+        UpdatePlayerDot(lm, d);
+
         stepLabel.text = step.Name + "   (" + (stepIndex + 1) + "/" + count + ")"
                          + (showRegions ? "   bolge: " + regionCount : "");
     }
@@ -139,17 +143,62 @@ public class DungeonDebugUI : MonoBehaviour
             shownStep = -1;
         }
 
+        int room = PlayerRoom(lm);
+        if (room != shownRoom) { shownRoom = room; shownStep = -1; }
+
         if (shownStep == -2) return;        // zaten cizildi
         shownStep = -2;
 
         if (mapTexture != null) Destroy(mapTexture);
-        mapTexture = MissionGraphTexture.Render(mission, 380, 380);
+        mapTexture = MissionGraphTexture.Render(mission, 380, 380, shownRoom);
         mapImage.texture = mapTexture;
         mapImage.enabled = true;
 
         stepLabel.text = "Gorev grafi   dugum " + mission.Nodes.Count
                        + "   hazine " + mission.CountOf(NodeKind.Treasure)
                        + "   cozulebilir " + (mission.IsSolvable() ? "EVET" : "HAYIR");
+    }
+
+
+    /// <summary>Oyuncunun bulundugu odanin indeksi; odada degilse -1.</summary>
+    int PlayerRoom(LevelManager lm)
+    {
+        if (lm == null || lm.builder == null || lm.builder.Current == null || lm.builder.player == null) return -1;
+        Cell c = PlayerCell(lm);
+        return lm.builder.Current.RoomIndexAt(c.X, c.Y);
+    }
+
+    Cell PlayerCell(LevelManager lm)
+    {
+        Vector3 local = lm.builder.player.transform.position - lm.builder.transform.position;
+        float size = Mathf.Max(0.001f, lm.builder.cellSize);
+        return new Cell(Mathf.FloorToInt(local.x / size), Mathf.FloorToInt(local.z / size));
+    }
+
+    /// <summary>Haritadaki beyaz noktayi oyuncunun hucresine tasir.</summary>
+    void UpdatePlayerDot(LevelManager lm, Dungeon d)
+    {
+        if (playerDot == null) return;
+        if (lm == null || lm.builder == null || lm.builder.player == null)
+        {
+            playerDot.gameObject.SetActive(false);
+            return;
+        }
+
+        Cell c = PlayerCell(lm);
+        if (c.X < 0 || c.Y < 0 || c.X >= d.Width || c.Y >= d.Height)
+        {
+            playerDot.gameObject.SetActive(false);
+            return;
+        }
+
+        // Doku panelde gerilerek gosteriliyor; hucreyi oransal konuma cevir
+        RectTransform view = (RectTransform)playerDot.parent;
+        float px = (c.X + 0.5f) / d.Width * view.rect.width;
+        float py = (c.Y + 0.5f) / d.Height * view.rect.height;
+
+        playerDot.anchoredPosition = new Vector2(px, py);
+        playerDot.gameObject.SetActive(true);
     }
 
 
@@ -241,6 +290,17 @@ public class DungeonDebugUI : MonoBehaviour
         vrt.sizeDelta = new Vector2(380f, 380f);
         mapImage = view.GetComponent<RawImage>();
         mapImage.enabled = false;              // doku gelene kadar beyaz kutu gorunmesin
+
+        // Oyuncu izi: dokuyu her karede yeniden cizmek pahali olurdu, bunun yerine
+        // ustune kucuk bir UI noktasi koyup konumunu guncelliyoruz.
+        GameObject dot = new GameObject("PlayerDot", typeof(Image));
+        dot.transform.SetParent(view.transform, false);
+        dot.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0.95f);
+        playerDot = dot.GetComponent<RectTransform>();
+        playerDot.anchorMin = playerDot.anchorMax = new Vector2(0f, 0f);
+        playerDot.pivot = new Vector2(0.5f, 0.5f);
+        playerDot.sizeDelta = new Vector2(9f, 9f);
+        playerDot.gameObject.SetActive(false);
 
         float y = -426f;
         AddSmallButton(mapPanel.transform, 12f, y, 92f, "< Geri", delegate { Step(-1); });

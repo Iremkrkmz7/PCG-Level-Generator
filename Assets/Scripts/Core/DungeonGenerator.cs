@@ -135,28 +135,89 @@ namespace PCG.Core
                     for (int y = r.Y; y < r.Y + r.H; y++)
                         roomAt[x, y] = r.Id;
 
+            // İki geçiş. Kapılar ancak BÜTÜN koridorlar açıldıktan sonra konabilir:
+            // tek geçişte, kapıyı test ederken haritanın geri kalanı henüz kazılmamış
+            // oluyor ve anahtar odası "zaten erişilemez" görünüyordu — kontrol boşa
+            // çıkıyor, 300 haritanın 25'inde anahtarın önü kesiliyordu.
             var pathfinder = new CorridorPathfinder(d, _cfg, roomAt);
-            var path = new List<Cell>();
+            var lockedPaths = new List<KeyValuePair<MissionEdge, List<Cell>>>();
 
             foreach (MissionEdge e in d.Mission.Edges)
             {
+                var path = new List<Cell>();
                 pathfinder.Carve(d.Rooms[e.From].Center, d.Rooms[e.To].Center, e.From, e.To, path);
-                if (e.Kind != EdgeKind.Locked) continue;
-
-                // Yolun ortasına en yakın koridor hücresi: kapı burada durur
-                int best = -1, bestDist = int.MaxValue;
-                for (int i = 0; i < path.Count; i++)
-                {
-                    if (d.Tiles[path[i].X, path[i].Y] != Tile.Corridor) continue;
-                    int dist = System.Math.Abs(i - path.Count / 2);
-                    if (dist < bestDist) { bestDist = dist; best = i; }
-                }
-                if (best < 0) continue;              // koridorsuz bitişik odalar: kapı konamaz
-
-                Cell c = path[best];
-                d.Tiles[c.X, c.Y] = Tile.Door;
-                d.Spawns.Add(new SpawnPoint { Kind = SpawnKind.Door, Cell = c, RoomId = e.To, KeyId = e.KeyId });
+                if (e.Kind == EdgeKind.Locked)
+                    lockedPaths.Add(new KeyValuePair<MissionEdge, List<Cell>>(e, path));
             }
+
+            foreach (var pair in lockedPaths) PlaceDoor(d, pair.Value, pair.Key);
+        }
+
+        /// <summary>
+        /// Kilitli kenarın yoluna kapı koyar. Hangi hücre olduğu önemli: A* koridorları
+        /// yeniden kullandığı için anahtara giden yol kilitli yolla hücre paylaşabiliyor.
+        /// Ortadaki hücreye körlemesine kapı koyunca anahtarın da önü kesiliyordu —
+        /// 300 haritanın 25'inde anahtar ulaşılamaz hale geliyordu.
+        ///
+        /// Çözüm: adayları ortadan dışa doğru dene, kapatınca anahtar odası hâlâ
+        /// erişilebilir kalan ilkini seç.
+        /// </summary>
+        private static void PlaceDoor(Dungeon d, List<Cell> path, MissionEdge e)
+        {
+            // StartRoom henüz atanmadı (AssignTypesFromMission sonra çalışıyor);
+            // başlangıç odasını graftan al.
+            int startIdx = d.Mission.StartId;
+            bool canTest = startIdx >= 0 && startIdx < d.Rooms.Count;
+
+            Cell keyRoom = default(Cell);
+            bool hasKey = canTest && KeyRoomCenter(d, e.KeyId, out keyRoom);
+
+            // Ortadan dışa doğru sıralı adaylar
+            var order = new List<int>();
+            for (int step = 0; step < path.Count; step++)
+            {
+                int i = path.Count / 2 + ((step % 2 == 0) ? step / 2 : -(step / 2 + 1));
+                if (i >= 0 && i < path.Count) order.Add(i);
+            }
+
+            int fallback = -1;
+            foreach (int i in order)
+            {
+                Cell c = path[i];
+                if (d.Tiles[c.X, c.Y] != Tile.Corridor) continue;
+                if (fallback < 0) fallback = i;
+                if (!hasKey) { fallback = i; break; }
+
+                // Burayı kapatınca anahtara hâlâ gidilebiliyor mu
+                d.Tiles[c.X, c.Y] = Tile.Wall;
+                bool keyStillReachable =
+                    DungeonValidator.DistanceField(d, d.Rooms[startIdx].Center)[keyRoom.X, keyRoom.Y] >= 0;
+                d.Tiles[c.X, c.Y] = Tile.Corridor;
+
+                if (!keyStillReachable) continue;
+                fallback = i;
+                break;
+            }
+
+            if (fallback < 0) return;               // koridorsuz bitişik odalar: kapı konamaz
+
+            Cell door = path[fallback];
+            d.Tiles[door.X, door.Y] = Tile.Door;
+            d.Spawns.Add(new SpawnPoint { Kind = SpawnKind.Door, Cell = door, RoomId = e.To, KeyId = e.KeyId });
+        }
+
+        /// <summary>Verilen anahtarı taşıyan düğümün odasının merkezi.</summary>
+        private static bool KeyRoomCenter(Dungeon d, int keyId, out Cell center)
+        {
+            for (int i = 0; i < d.Rooms.Count && i < d.Mission.Nodes.Count; i++)
+            {
+                MissionNode node = d.Mission.Nodes[i];
+                if (node.Kind != NodeKind.Key || node.KeyId != keyId) continue;
+                center = d.Rooms[i].Center;
+                return true;
+            }
+            center = default(Cell);
+            return false;
         }
 
         /// <summary>Oda tipleri graftan gelir; derinlik ve zorluk yine BFS ile hesaplanır.</summary>
@@ -463,6 +524,11 @@ namespace PCG.Core
                 if (r.Type == RoomType.Start) continue;   // Kural: başlangıç odası güvenli
 
                 int budget = (int)System.Math.Round(_cfg.EnemyBase + r.Difficulty * _cfg.EnemyPerDifficulty);
+
+                // Oda ne kadar küçükse o kadar az düşman: kaçacak yer kalsın
+                int interior = (r.W - 2) * (r.H - 2);
+                int cap = _cfg.CellsPerEnemy > 0 ? interior / _cfg.CellsPerEnemy : budget;
+                if (budget > cap) budget = cap;
                 for (int i = 0; i < budget; i++)
                 {
                     Cell c;

@@ -33,11 +33,17 @@ public static class MissionGraphTexture
 
     public static Texture2D Render(MissionGraph g, int width, int height)
     {
+        return Render(g, width, height, -1);
+    }
+
+    /// <summary>highlight: oyuncunun bulunduğu düğüm; beyaz halkayla işaretlenir.</summary>
+    public static Texture2D Render(MissionGraph g, int width, int height, int highlight)
+    {
         var px = new Color32[width * height];
         for (int i = 0; i < px.Length; i++) px[i] = Bg;
 
         Vector2Int[] pos = Layout(g, width, height);
-        const int r = 9;
+        const int r = 8;
 
         // Kenarlar önce: düğümlerin altında kalsınlar
         foreach (MissionEdge e in g.Edges)
@@ -50,6 +56,12 @@ public static class MissionGraphTexture
 
         for (int i = 0; i < g.Nodes.Count; i++)
         {
+            // Oyuncunun odası: dairenin etrafına beyaz halka
+            if (i == highlight)
+            {
+                Disc(px, width, height, pos[i].x, pos[i].y, r + 4, new Color32(255, 255, 255, 255));
+                Disc(px, width, height, pos[i].x, pos[i].y, r + 2, Bg);
+            }
             Disc(px, width, height, pos[i].x, pos[i].y, r, NodeColor(g.Nodes[i].Kind));
 
             // Düğüm numarası: ASCII çıktıyla eşleştirebilmek için
@@ -95,14 +107,49 @@ public static class MissionGraphTexture
         int maxDepth = 0;
         for (int i = 0; i < n; i++) { if (depth[i] < 0) depth[i] = 0; if (depth[i] > maxDepth) maxDepth = depth[i]; }
 
+        // Sütun içindeki sıra: düğümü, önceki sütundaki komşularının ortalama satırına
+        // yakın yere koy (barycenter). Sıra rastgele bırakılınca komşular farklı
+        // yüksekliklere düşüyor ve kenarlar birbirini kesiyordu.
         var rowOf = new int[n];
         var usedRows = new int[maxDepth + 1];
         int maxRow = 0;
-        for (int i = 0; i < n; i++) { rowOf[i] = usedRows[depth[i]]++; if (rowOf[i] > maxRow) maxRow = rowOf[i]; }
 
-        const int margin = 18;
+        for (int d = 0; d <= maxDepth; d++)
+        {
+            var inDepth = new List<int>();
+            for (int i = 0; i < n; i++) if (depth[i] == d) inDepth.Add(i);
+
+            var score = new Dictionary<int, float>();
+            foreach (int i in inDepth)
+            {
+                float sum = 0f; int count = 0;
+                foreach (MissionEdge e in g.Edges)
+                {
+                    int other = e.From == i ? e.To : (e.To == i ? e.From : -1);
+                    if (other < 0 || depth[other] != d - 1) continue;
+                    sum += rowOf[other]; count++;
+                }
+                score[i] = count > 0 ? sum / count : float.MaxValue;   // bağsızlar sona
+            }
+
+            inDepth.Sort(delegate (int a, int b)
+            {
+                int c = score[a].CompareTo(score[b]);
+                return c != 0 ? c : a.CompareTo(b);        // eşitlikte id: determinizm
+            });
+
+            for (int k = 0; k < inDepth.Count; k++)
+            {
+                rowOf[inDepth[k]] = k;
+                if (k > maxRow) maxRow = k;
+            }
+            usedRows[d] = inDepth.Count;
+        }
+
+        const int margin = 20;
         float colStep = maxDepth > 0 ? (w - margin * 2f) / maxDepth : 0f;
         float rowStep = maxRow > 0 ? (h - margin * 2f) / maxRow : 0f;
+        if (rowStep > 0f && rowStep < 22f) rowStep = 22f;      // daireler birbirine değmesin
 
         var pos = new Vector2Int[n];
         for (int i = 0; i < n; i++)

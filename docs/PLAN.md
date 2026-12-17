@@ -85,7 +85,13 @@ Aşama 5.4'te README baştan yazılacak (Türkçe + İngilizce, v1 → v2 hikây
       Koridorlar **yalnızca graf kenarları** boyunca açılıyor; Delaunay/MST çalışmıyor.
       Kilitli kenarların üstüne `Tile.Door` + `SpawnKind.Door`, anahtar düğümlerine
       `SpawnKind.Key`. 300 seed'de geçersiz 0, ortalama 4.04 ms (Classic 2.32 ms).
-- [ ] Lock & key: anahtar, kilitli kapıdan önce erişilebilir olmalı (doğrulayıcıya ekle: kapılar kapalıyken BFS).
+- [x] Lock & key doğrulaması **harita üzerinde**: anahtar topla → açılan kapıdan geç →
+      tekrar BFS. Grafın çözülebilir olması yetmiyordu — A* koridorları yeniden
+      kullandığı için kapı anahtara giden yolu da kesebiliyor. 300 haritanın 25'inde
+      anahtar, 14'ünde Boss ulaşılamazdı. İki düzeltme: kapı yerleştirme adayları
+      deneyerek anahtarı erişilebilir bırakanı seçiyor (25→10), kalanları doğrulayıcı
+      reddedip yeniden ürettiriyor (10→0). Bedeli ortalama 1.04 deneme.
+- [ ] Oyun tarafı: `Key.cs`, `Door.cs` (NavMeshObstacle), UI'da toplanan anahtarlar.
 - [ ] Oda tipleri için kısıt tablosu (data-driven): `minDepth`, `maxCount`, `forbiddenNeighbors`.
 - [ ] Oda şablonları (L, U, büyük salon, sütunlu) — ScriptableObject "chunk"lar.
 - [ ] Ağırlıklı rastgele düşman tipi seçimi (bütçe ile "satın alma").

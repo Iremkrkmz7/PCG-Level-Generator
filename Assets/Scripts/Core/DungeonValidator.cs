@@ -53,7 +53,81 @@ namespace PCG.Core
                     if (r.Depth > d.BossRoom.Depth)
                         rep.Errors.Add("Boss'tan daha derin oda var: " + r.Id);
 
+            // 5) Kilit-anahtar zinciri harita üzerinde çözülebiliyor mu?
+            // Grafın çözülebilir olması yetmiyor: A* koridorları yeniden kullandığı
+            // için kapı, anahtara giden yolu da kesebiliyor. Bu kontrol olmadan
+            // 300 haritanın 10'unda anahtar ulaşılamaz kalıyordu.
+            if (cfg.Mode == GenerationMode.MissionGraph) ValidateLockAndKey(d, rep);
+
             return rep;
+        }
+
+        /// <summary>
+        /// Anahtar topla → açılan kapıdan geç → tekrar ara. Grafta değil, gerçek
+        /// hücreler üzerinde. Geçemezse harita atılır ve yeni deneme yapılır.
+        /// </summary>
+        private static void ValidateLockAndKey(Dungeon d, ValidationReport rep)
+        {
+            var doorKey = new Dictionary<long, int>();
+            foreach (var sp in d.Spawns)
+                if (sp.Kind == SpawnKind.Door) doorKey[Pack(sp.Cell)] = sp.KeyId;
+
+            if (doorKey.Count == 0) return;
+
+            var keys = new HashSet<int>();
+            bool[,] seen;
+            while (true)
+            {
+                seen = ReachableWithKeys(d, keys, doorKey);
+
+                int before = keys.Count;
+                foreach (var sp in d.Spawns)
+                    if (sp.Kind == SpawnKind.Key && seen[sp.Cell.X, sp.Cell.Y]) keys.Add(sp.KeyId);
+
+                if (keys.Count == before) break;
+            }
+
+            foreach (var sp in d.Spawns)
+                if (sp.Kind == SpawnKind.Key && !keys.Contains(sp.KeyId))
+                    rep.Errors.Add("Anahtar #" + sp.KeyId + " kapılar kapalıyken erişilemez");
+
+            var boss = d.BossRoom.Center;
+            if (!seen[boss.X, boss.Y])
+                rep.Errors.Add("Boss'a kilit-anahtar zinciriyle ulaşılamıyor");
+        }
+
+        private static long Pack(Cell c) { return ((long)c.X << 32) | (uint)c.Y; }
+
+        /// <summary>Kapı hücresi yalnızca anahtarı varsa geçilir.</summary>
+        private static bool[,] ReachableWithKeys(Dungeon d, HashSet<int> keys, Dictionary<long, int> doorKey)
+        {
+            var seen = new bool[d.Width, d.Height];
+            Cell start = d.StartRoom.Center;
+            if (!d.IsWalkable(start.X, start.Y)) return seen;
+
+            var q = new Queue<Cell>();
+            seen[start.X, start.Y] = true; q.Enqueue(start);
+            int[] dx = { 1, -1, 0, 0 }, dy = { 0, 0, 1, -1 };
+
+            while (q.Count > 0)
+            {
+                Cell c = q.Dequeue();
+                for (int i = 0; i < 4; i++)
+                {
+                    int nx = c.X + dx[i], ny = c.Y + dy[i];
+                    if (!d.InBounds(nx, ny) || seen[nx, ny] || !d.IsWalkable(nx, ny)) continue;
+
+                    if (d.Tiles[nx, ny] == Tile.Door)
+                    {
+                        int need;
+                        if (doorKey.TryGetValue(Pack(new Cell(nx, ny)), out need) && !keys.Contains(need)) continue;
+                    }
+
+                    seen[nx, ny] = true;
+                    q.Enqueue(new Cell(nx, ny));
+                }
+            }
+            return seen;
         }
 
         /// <summary>BFS mesafe alanı (4-yön). Erişilemeyen hücreler -1.</summary>

@@ -140,7 +140,7 @@ public static class PCGSceneSetup
         var agent = root.AddComponent<NavMeshAgent>();
         agent.radius = 0.25f;                            // 1 hucrelik koridora sigmali
         agent.height = 2f;
-        agent.speed = 3.2f;
+        agent.speed = 2.2f;                              // DungeonBuilder config'ten eziyor
         root.AddComponent<NPC>();
         return root;
     }

@@ -957,6 +957,14 @@ MonoBehaviour:
     TreasureRooms: 2
     MaxGenerationRetries: 10
     CaptureSteps: 1
+    Mode: 1
+    Mission:
+      MinCriticalPath: 4
+      MaxCriticalPath: 7
+      LockKeyPairs: 1
+      Cycles: 1
+      SideBranches: 2
+      TreasureCount: 1
     EnemyBase: 0
     EnemyPerDifficulty: 2.5
     EnemyDetectionBase: 4

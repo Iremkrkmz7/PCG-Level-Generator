@@ -87,12 +87,23 @@ namespace PCG.Core
         /// </summary>
         public GenerationMode Mode = GenerationMode.Classic;
 
-        public readonly MissionConfig Mission = new MissionConfig();
+        // readonly OLMAMALI: Unity readonly alanları serialize etmiyor, Inspector'da
+        // görünmüyor ve ayarlanamıyordu.
+        public MissionConfig Mission = new MissionConfig();
 
         // Zorluk / popülasyon
         public float EnemyBase = 0f;
         public float EnemyPerDifficulty = 2.5f; // en derin oda ~ base + bu kadar düşman
         public float EnemyDetectionBase = 4f;   // düşmanın görüş menzili = bu + Tier (Tier 1..4)
+
+        // Düşman hızı. Oyuncu 5 birim/sn; bunun altında kalması oyuncuya kaçma şansı
+        // verir. Can sistemi olmadığı ve tek dokunuş öldürdüğü için fark önemli.
+        public float EnemySpeed = 2.2f;
+
+        // Odanın iç alanında kaç hücreye bir düşman düşebilir. Bütçe yalnızca derinliğe
+        // bakıyordu; 5x5 bir odanın içi 3x3 = 9 hücre ve oraya 2-3 düşman düşebiliyordu,
+        // oyuncunun kaçacak yeri kalmıyordu. Küçük oda artık az düşman alır ya da hiç almaz.
+        public int CellsPerEnemy = 12;
         public float EnemyGuardMargin = 2f;     // düşman odasının kaç hücre dışına kadar kovalar
 
         // Başlangıç hücresine Manhattan uzaklık. Öklid karşılığı en kötü durumda bunun 1/√2'si;
@@ -187,6 +198,18 @@ namespace PCG.Core
             step.Loop.AddRange(LoopEdges);
             step.Spawns.AddRange(Spawns);
             return step;
+        }
+
+        /// <summary>Hücreyi içeren odanın indeksi; oda değilse -1. Oyuncunun
+        /// hangi odada olduğunu bulmak için (grafta o düğüm vurgulanıyor).</summary>
+        public int RoomIndexAt(int x, int y)
+        {
+            for (int i = 0; i < Rooms.Count; i++)
+            {
+                Room r = Rooms[i];
+                if (x >= r.X && x < r.X + r.W && y >= r.Y && y < r.Y + r.H) return i;
+            }
+            return -1;
         }
 
         public bool InBounds(int x, int y) { return x >= 0 && y >= 0 && x < Width && y < Height; }

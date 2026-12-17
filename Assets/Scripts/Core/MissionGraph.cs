@@ -35,7 +35,11 @@ namespace PCG.Core
         }
     }
 
-    /// <summary>Görev grafı üretim kuralları. Haritayla ilgisi yok, sadece yapı.</summary>
+    /// <summary>
+    /// Görev grafı üretim kuralları. Haritayla ilgisi yok, sadece yapı.
+    /// [Serializable]: Unity Inspector'da GeneratorConfig'in altında görünsün diye.
+    /// </summary>
+    [System.Serializable]
     public class MissionConfig
     {
         public int MinCriticalPath = 4;     // Start ve Boss dahil omurga düğüm sayısı

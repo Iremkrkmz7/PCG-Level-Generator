@@ -24,6 +24,11 @@ public class NPC : MonoBehaviour
     // DEĞİŞTİ: 0.5 iki NavMeshAgent yarıçapı (0.5+0.5) yüzünden pratikte hiç tetiklenmiyordu
     public float attackRange = 1.2f;
 
+    [Tooltip("Temas menzilinde bu kadar saniye kalinca oldurur; aninda degil")]
+    public float attackDelay = 0.9f;
+
+    private float inRangeFor;
+
     void Start()
     {
         agent = GetComponent<NavMeshAgent>();
@@ -60,6 +65,11 @@ public class NPC : MonoBehaviour
     {
         if (player == null) return;
         float distance = Vector3.Distance(transform.position, player.position);
+
+        // Temas aninda oldurmek yerine sayac: oyuncunun kacacak penceresi olsun.
+        // Menzilden cikinca sayac sifirlanir, yani kacmak gercekten ise yarar.
+        if (distance <= attackRange) inRangeFor += Time.deltaTime;
+        else inRangeFor = 0f;
         NPCState next = EvaluateState(distance);
         if (next != currentState) TransitionTo(next);
         ExecuteState();
@@ -68,7 +78,7 @@ public class NPC : MonoBehaviour
     NPCState EvaluateState(float distance)
     {
         // Temas her durumda yakalar: eve dönerken üstüne gelirsen de ölürsün
-        if (distance <= attackRange) return NPCState.Attack;
+        if (distance <= attackRange && inRangeFor >= attackDelay) return NPCState.Attack;
 
         if (distance <= detectionRange && PlayerInGuardArea()) return NPCState.Chase;
 
