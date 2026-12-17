@@ -43,6 +43,8 @@ public class DungeonDebugUI : MonoBehaviour
     private int shownStep = -1;
     private ulong shownSeed;
     private bool showRegions;
+    private bool showGraph;            // harita yerine gorev grafi
+    private MissionGraph mission;
     private bool playing;
     private float playTimer;
     private InputField seedField;
@@ -76,6 +78,8 @@ public class DungeonDebugUI : MonoBehaviour
     /// <summary>Aşama görselleştirici: adım seçimi, oynatma ve dokunun yeniden çizimi.</summary>
     void RefreshMap()
     {
+        if (showGraph) { RefreshMissionGraph(); return; }
+
         LevelManager lm = Level;
         Dungeon d = (lm != null && lm.builder != null) ? lm.builder.Current : null;
 
@@ -118,6 +122,36 @@ public class DungeonDebugUI : MonoBehaviour
         stepLabel.text = step.Name + "   (" + (stepIndex + 1) + "/" + count + ")"
                          + (showRegions ? "   bolge: " + regionCount : "");
     }
+
+    /// <summary>
+    /// Görev grafı görünümü (Aşama 2.1). Graf henüz haritaya yerleştirilmiyor;
+    /// run seed'den üretilip olduğu gibi çiziliyor. Yerleştirme Aşama 2.2.
+    /// </summary>
+    void RefreshMissionGraph()
+    {
+        LevelManager lm = Level;
+        if (lm == null) { stepLabel.text = "LevelManager yok"; return; }
+
+        if (mission == null || lm.RunSeed != shownSeed)
+        {
+            shownSeed = lm.RunSeed;
+            mission = MissionGraphBuilder.Build(new MissionConfig(), new Rng(lm.RunSeed).Fork("mission"));
+            shownStep = -1;
+        }
+
+        if (shownStep == -2) return;        // zaten cizildi
+        shownStep = -2;
+
+        if (mapTexture != null) Destroy(mapTexture);
+        mapTexture = MissionGraphTexture.Render(mission, 380, 380);
+        mapImage.texture = mapTexture;
+        mapImage.enabled = true;
+
+        stepLabel.text = "Gorev grafi   dugum " + mission.Nodes.Count
+                       + "   hazine " + mission.CountOf(NodeKind.Treasure)
+                       + "   cozulebilir " + (mission.IsSolvable() ? "EVET" : "HAYIR");
+    }
+
 
     LevelManager Level
     {
@@ -212,8 +246,10 @@ public class DungeonDebugUI : MonoBehaviour
         AddSmallButton(mapPanel.transform, 12f, y, 92f, "< Geri", delegate { Step(-1); });
         AddSmallButton(mapPanel.transform, 110f, y, 184f, "Oynat / Duraklat", delegate { playing = !playing; });
         AddSmallButton(mapPanel.transform, 300f, y, 92f, "İleri >", delegate { Step(1); });
-        AddSmallButton(mapPanel.transform, 12f, y - 34f, 380f, "Bolgeleri goster / gizle",
+        AddSmallButton(mapPanel.transform, 12f, y - 34f, 184f, "Bolgeler",
                        delegate { showRegions = !showRegions; shownStep = -1; });
+        AddSmallButton(mapPanel.transform, 208f, y - 34f, 184f, "Gorev grafi",
+                       delegate { showGraph = !showGraph; shownStep = -1; });
     }
 
     void Step(int delta)

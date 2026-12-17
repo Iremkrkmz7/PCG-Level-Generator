@@ -43,10 +43,15 @@ namespace PCG.Core
                     rep.Errors.Add("Başlangıç odasında düşman var");
             }
 
-            // 4) Zorluk monoton mu? Boss en derin oda olmalı
-            foreach (var r in d.Rooms)
-                if (r.Depth > d.BossRoom.Depth)
-                    rep.Errors.Add("Boss'tan daha derin oda var: " + r.Id);
+            // 4) Zorluk monoton mu? Boss en derin oda olmalı.
+            // Bu yalnızca Classic modun kuralı: orada Boss zaten "en derin oda" diye
+            // seçiliyor, ihlali bir hata demektir. MissionGraph modunda Boss'u graf
+            // belirliyor ve kestirmeler BFS derinliğini değiştirdiği için yan dallar
+            // Boss'tan derin kalabilir — bu tasarımın parçası, hata değil.
+            if (cfg.Mode == GenerationMode.Classic)
+                foreach (var r in d.Rooms)
+                    if (r.Depth > d.BossRoom.Depth)
+                        rep.Errors.Add("Boss'tan daha derin oda var: " + r.Id);
 
             return rep;
         }

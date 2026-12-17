@@ -53,6 +53,8 @@ namespace PCG.Core
         {
             var d = new Dungeon(_cfg.Width, _cfg.Height) { Seed = seed };
 
+            if (_cfg.Mode == GenerationMode.MissionGraph) return GenerateFromMission(d, rng);
+
             PlaceRooms(d, rng.Fork("rooms"));
             if (d.Rooms.Count < 2) return d;
 
@@ -75,6 +77,140 @@ namespace PCG.Core
             Populate(d, rng.Fork("population"));
             Capture(d, "8. Yerleşim");
             return d;
+        }
+
+        /// <summary>
+        /// Aşama 2 yolu: önce görev grafı, sonra yerleşim. Classic'ten farkı ilk iki
+        /// adım — odalar grafın şekline göre konuyor ve koridorlar yalnızca graf
+        /// kenarları boyunca açılıyor. Delaunay ve MST burada hiç çalışmıyor:
+        /// bağlantıyı yapı belirliyor, uzay değil.
+        /// Fork adları Classic ile aynı; yalnızca "mission" eklendi.
+        /// </summary>
+        private Dungeon GenerateFromMission(Dungeon d, Rng rng)
+        {
+            d.Mission = MissionGraphBuilder.Build(_cfg.Mission, rng.Fork("mission"));
+            if (!MissionLayout.Place(d, d.Mission, _cfg, rng.Fork("rooms"))) return d;
+
+            CarveRooms(d);
+            Capture(d, "1. Odalar (graf yerleşimi)");
+
+            // Kenarlar doğrudan graftan: graf kenarı olmayan odalar arasında koridor yok
+            var used = new HashSet<long>();
+            foreach (MissionEdge e in d.Mission.Edges)
+            {
+                if (used.Contains(Key(e.From, e.To))) continue;      // aynı çift iki kez bağlanmasın
+                AddEdge(d, new Edge(e.From, e.To,
+                        Manhattan(d.Rooms[e.From].Center, d.Rooms[e.To].Center)), used);
+            }
+            Capture(d, "2. Graf kenarlari");
+
+            CarveMissionCorridors(d);
+            Capture(d, "3. Koridorlar (A*) ve kapilar");
+
+            AssignTypesFromMission(d);
+            Capture(d, "4. Oda tipleri");
+
+            BuildWalls(d);
+            Capture(d, "5. Duvarlar");
+
+            Populate(d, rng.Fork("population"));
+            PlaceKeys(d);
+            Capture(d, "6. Yerlesim");
+            return d;
+        }
+
+        /// <summary>
+        /// Koridorları açar; kilitli graf kenarlarının üstüne kapı koyar. Kapı,
+        /// yolun ortasındaki bir koridor hücresine konur — oda içine denk gelmesin.
+        /// </summary>
+        private void CarveMissionCorridors(Dungeon d)
+        {
+            var roomAt = new int[d.Width, d.Height];
+            for (int x = 0; x < d.Width; x++)
+                for (int y = 0; y < d.Height; y++)
+                    roomAt[x, y] = -1;
+
+            foreach (var r in d.Rooms)
+                for (int x = r.X; x < r.X + r.W; x++)
+                    for (int y = r.Y; y < r.Y + r.H; y++)
+                        roomAt[x, y] = r.Id;
+
+            var pathfinder = new CorridorPathfinder(d, _cfg, roomAt);
+            var path = new List<Cell>();
+
+            foreach (MissionEdge e in d.Mission.Edges)
+            {
+                pathfinder.Carve(d.Rooms[e.From].Center, d.Rooms[e.To].Center, e.From, e.To, path);
+                if (e.Kind != EdgeKind.Locked) continue;
+
+                // Yolun ortasına en yakın koridor hücresi: kapı burada durur
+                int best = -1, bestDist = int.MaxValue;
+                for (int i = 0; i < path.Count; i++)
+                {
+                    if (d.Tiles[path[i].X, path[i].Y] != Tile.Corridor) continue;
+                    int dist = System.Math.Abs(i - path.Count / 2);
+                    if (dist < bestDist) { bestDist = dist; best = i; }
+                }
+                if (best < 0) continue;              // koridorsuz bitişik odalar: kapı konamaz
+
+                Cell c = path[best];
+                d.Tiles[c.X, c.Y] = Tile.Door;
+                d.Spawns.Add(new SpawnPoint { Kind = SpawnKind.Door, Cell = c, RoomId = e.To, KeyId = e.KeyId });
+            }
+        }
+
+        /// <summary>Oda tipleri graftan gelir; derinlik ve zorluk yine BFS ile hesaplanır.</summary>
+        private void AssignTypesFromMission(Dungeon d)
+        {
+            for (int i = 0; i < d.Rooms.Count && i < d.Mission.Nodes.Count; i++)
+            {
+                switch (d.Mission.Nodes[i].Kind)
+                {
+                    case NodeKind.Start: d.Rooms[i].Type = RoomType.Start; d.StartRoomId = i; break;
+                    case NodeKind.Boss: d.Rooms[i].Type = RoomType.Boss; d.BossRoomId = i; break;
+                    case NodeKind.Treasure: d.Rooms[i].Type = RoomType.Treasure; break;
+                    default: d.Rooms[i].Type = RoomType.Normal; break;
+                }
+            }
+
+            if (d.StartRoomId < 0 || d.BossRoomId < 0) return;
+
+            foreach (var r in d.Rooms) r.Depth = -1;
+            var q = new Queue<int>();
+            d.Rooms[d.StartRoomId].Depth = 0; q.Enqueue(d.StartRoomId);
+            int maxDepth = 0;
+            while (q.Count > 0)
+            {
+                var cur = d.Rooms[q.Dequeue()];
+                foreach (int nb in cur.Neighbors)
+                {
+                    var r = d.Rooms[nb];
+                    if (r.Depth >= 0) continue;
+                    r.Depth = cur.Depth + 1;
+                    if (r.Depth > maxDepth) maxDepth = r.Depth;
+                    q.Enqueue(nb);
+                }
+            }
+            foreach (var r in d.Rooms)
+            {
+                if (r.Depth < 0) r.Depth = 0;
+                r.Difficulty = maxDepth == 0 ? 0f : (float)r.Depth / maxDepth;
+            }
+        }
+
+        /// <summary>Anahtar düğümlerinin odasına anahtar spawn'ı koyar.</summary>
+        private static void PlaceKeys(Dungeon d)
+        {
+            for (int i = 0; i < d.Rooms.Count && i < d.Mission.Nodes.Count; i++)
+            {
+                MissionNode node = d.Mission.Nodes[i];
+                if (node.Kind != NodeKind.Key) continue;
+
+                d.Spawns.Add(new SpawnPoint
+                {
+                    Kind = SpawnKind.Key, Cell = d.Rooms[i].Center, RoomId = i, KeyId = node.KeyId
+                });
+            }
         }
 
         /// <summary>

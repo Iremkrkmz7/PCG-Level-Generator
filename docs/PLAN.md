@@ -74,13 +74,23 @@ Core testleri: determinizm OK, çeşitlilik OK, 1000 seed'de invalid=0 (avg 0.59
 Aşama 5.4'te README baştan yazılacak (Türkçe + İngilizce, v1 → v2 hikâyesi).
 
 ## Aşama 2 — Graf katmanı (Seviye 2, ana fark)
-- [ ] `MissionGraph`: önce görev grafı üret (Start → savaş → anahtar → kilitli kapı → boss), döngüler bilinçli (kısa yol / dönüş yolu — "cyclic generation").
-- [ ] Graf düğümlerini uzaya yerleştir (mevcut oda yerleştirici + kısıtlar).
+- [x] `MissionGraph`: görev grafı üretiliyor — omurga → kilit/anahtar → kestirme → yan dal.
+      `MissionGraph.IsSolvable()` anahtar topla/kapı aç döngüsüyle çözülebilirliği denetliyor.
+      500 seed: Boss'a yol var, zincir çözülebilir, anahtar kapıdan önce, determinizm OK.
+      Düğüm derecesi çoğunlukla 1-3; en yüksek 6 ve bu düğümlerin %0.5'i.
+      Panelde "Gorev grafi" görünümü (düğüm tipleri renkli, kilitli kenar kırmızı).
+- [x] Graf düğümlerini uzaya yerleştir — `MissionLayout`: BFS derinliği sütun, sıra satır,
+      hedefin etrafında spiral aramayla çakışmasız yer. `GenerationMode.MissionGraph`
+      eklendi; Classic yolu dokunulmadan duruyor (hash'leri birebir aynı).
+      Koridorlar **yalnızca graf kenarları** boyunca açılıyor; Delaunay/MST çalışmıyor.
+      Kilitli kenarların üstüne `Tile.Door` + `SpawnKind.Door`, anahtar düğümlerine
+      `SpawnKind.Key`. 300 seed'de geçersiz 0, ortalama 4.04 ms (Classic 2.32 ms).
 - [ ] Lock & key: anahtar, kilitli kapıdan önce erişilebilir olmalı (doğrulayıcıya ekle: kapılar kapalıyken BFS).
 - [ ] Oda tipleri için kısıt tablosu (data-driven): `minDepth`, `maxCount`, `forbiddenNeighbors`.
 - [ ] Oda şablonları (L, U, büyük salon, sütunlu) — ScriptableObject "chunk"lar.
 - [ ] Ağırlıklı rastgele düşman tipi seçimi (bütçe ile "satın alma").
-- [ ] Hazine odası garantisi (graf bunu zaten içerecek).
+- [x] Hazine odası garantisi — grafta düğüm olarak var. Classic'te 16 haritanın 6'sında
+      hiç çıkmıyordu; MissionGraph modunda 500 seed'de hepsinde var.
 
 **Portföy:** görev grafı ↔ harita yan yana.
 
@@ -110,7 +120,8 @@ Aşama 5.4'te README baştan yazılacak (Türkçe + İngilizce, v1 → v2 hikây
 ---
 
 ## Bilinen sorunlar (v2 başlangıcı)
-- Hazine odası her haritada çıkmıyor (ortalama 0.7–1.5) → Aşama 2'de çözülecek.
+- ~~Hazine odası her haritada çıkmıyor~~ → MissionGraph modunda çözüldü (grafta düğüm).
+  Classic modda sorun duruyor; karşılaştırma için bilerek bırakıldı.
 - ~~L-koridorlar bazen yan yana paralel gidiyor~~ → A* koridorlarla çözüldü (paralel çift 1.6 → 0.1).
 - **Oyuncu çok çabuk ölüyor** (açık, ama iki kök neden kapatıldı):
   1. Başlangıç odası görüş menzilinin içindeydi → `MinEnemyDistanceFromStart` 6'dan 12'ye

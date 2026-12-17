@@ -51,6 +51,13 @@ namespace PCG.Core
         /// </summary>
         public bool Carve(Cell from, Cell to, int roomA, int roomB)
         {
+            return Carve(from, to, roomA, roomB, null);
+        }
+
+        /// <summary>path verilirse açılan yol oraya yazılır (kapı yerleştirmek için).</summary>
+        public bool Carve(Cell from, Cell to, int roomA, int roomB, System.Collections.Generic.List<Cell> path)
+        {
+            if (path != null) path.Clear();
             int start = Index(from.X, from.Y);
             int goal = Index(to.X, to.Y);
             if (start == goal) return true;
@@ -69,7 +76,7 @@ namespace PCG.Core
                 if (_closed[cur]) continue;
                 _closed[cur] = true;
 
-                if (cur == goal) { Paint(cur); return true; }
+                if (cur == goal) { Paint(cur, path); return true; }
 
                 int cx = cur % _w, cy = cur / _w;
                 TryStep(cur, cx + 1, cy, goal, roomA, roomB);
@@ -135,12 +142,13 @@ namespace PCG.Core
             return (dx + dy) * _cfg.CorridorReuseCost;
         }
 
-        private void Paint(int cell)
+        private void Paint(int cell, System.Collections.Generic.List<Cell> path)
         {
             while (cell >= 0)
             {
                 int x = cell % _w, y = cell / _w;
                 if (_d.Tiles[x, y] == Tile.Empty) _d.Tiles[x, y] = Tile.Corridor;
+                if (path != null) path.Add(new Cell(x, y));
                 cell = _from[cell];
             }
         }

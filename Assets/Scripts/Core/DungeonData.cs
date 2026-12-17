@@ -2,11 +2,15 @@ using System.Collections.Generic;
 
 namespace PCG.Core
 {
-    public enum Tile : byte { Empty = 0, Floor = 1, Corridor = 2, Wall = 3 }
+    // Door koridorun üstünde duran geçit: açıkken yürünebilir, anahtarsızken geçilmez.
+    // Yeni değer sona eklendi; Classic modun ContentHash'i değişmesin.
+    public enum Tile : byte { Empty = 0, Floor = 1, Corridor = 2, Wall = 3, Door = 4 }
 
     public enum RoomType { Normal, Start, Boss, Treasure }
 
-    public enum SpawnKind { Enemy, Reward, Exit }
+    public enum GenerationMode { Classic, MissionGraph }
+
+    public enum SpawnKind { Enemy, Reward, Exit, Key, Door }
 
     public struct Cell
     {
@@ -46,6 +50,7 @@ namespace PCG.Core
         public Cell Cell;
         public int RoomId;
         public int Tier;                // düşman/ödül seviyesi (zorlukla artar)
+        public int KeyId;               // Key ve Door için eşleşme numarası (-1 = yok)
     }
 
     [System.Serializable]
@@ -74,6 +79,15 @@ namespace PCG.Core
         /// Kapalıyken tek bir bool kontrolü dışında maliyeti yok; toplu testlerde kapalı kalmalı.
         /// </summary>
         public bool CaptureSteps = false;
+
+        /// <summary>
+        /// Classic: odaları rastgele at, Delaunay+MST ile bağla (Aşama 1).
+        /// MissionGraph: önce görev grafını üret, düğümleri odalara eşle (Aşama 2).
+        /// Eski yol karşılaştırma için duruyor; ikisi de çalışır durumda.
+        /// </summary>
+        public GenerationMode Mode = GenerationMode.Classic;
+
+        public readonly MissionConfig Mission = new MissionConfig();
 
         // Zorluk / popülasyon
         public float EnemyBase = 0f;
@@ -152,6 +166,7 @@ namespace PCG.Core
         public readonly List<SpawnPoint> Spawns = new List<SpawnPoint>();
         public int StartRoomId = -1, BossRoomId = -1;
         public readonly List<DungeonStep> Steps = new List<DungeonStep>();   // CaptureSteps açıksa dolar
+        public MissionGraph Mission;        // MissionGraph modunda dolu; oda i = düğüm i
         public ValidationReport Validation;
         public DungeonMetrics Metrics;
 
@@ -180,7 +195,7 @@ namespace PCG.Core
         {
             if (!InBounds(x, y)) return false;
             Tile t = Tiles[x, y];
-            return t == Tile.Floor || t == Tile.Corridor;
+            return t == Tile.Floor || t == Tile.Corridor || t == Tile.Door;
         }
 
         public Room StartRoom { get { return StartRoomId >= 0 ? Rooms[StartRoomId] : null; } }
@@ -198,6 +213,7 @@ namespace PCG.Core
                         case Tile.Floor: c[x, y] = '.'; break;
                         case Tile.Corridor: c[x, y] = ','; break;
                         case Tile.Wall: c[x, y] = '#'; break;
+                        case Tile.Door: c[x, y] = '+'; break;
                         default: c[x, y] = ' '; break;
                     }
                 }
