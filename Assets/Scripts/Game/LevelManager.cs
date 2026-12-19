@@ -27,6 +27,14 @@ public class LevelManager : MonoBehaviour
     public ulong RunSeed { get; private set; }
     public int CoinsCollected { get; private set; }
 
+    // Toplanan anahtarlar. Her level'da sıfırlanır: yeni harita, yeni kilitler.
+    private readonly System.Collections.Generic.HashSet<int> keys =
+        new System.Collections.Generic.HashSet<int>();
+
+    public int KeysCollected { get { return keys.Count; } }
+    public bool HasKey(int keyId) { return keys.Contains(keyId); }
+    public void CollectKey(int keyId) { keys.Add(keyId); }
+
     void Awake()
     {
         if (Instance != null) { Destroy(gameObject); return; }
@@ -86,6 +94,8 @@ public class LevelManager : MonoBehaviour
         if (level >= levelCount) { Win(); return; }
         CurrentLevel = level;
         Time.timeScale = 1f;
+
+        keys.Clear();                  // yeni level, yeni kilitler
 
         // Önceki level'dan kalan yazılar açık kalmasın (tuşla Game Over'dan çıkılabilsin)
         if (winText != null) winText.SetActive(false);

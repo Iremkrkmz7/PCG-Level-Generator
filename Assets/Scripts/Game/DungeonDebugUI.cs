@@ -46,6 +46,8 @@ public class DungeonDebugUI : MonoBehaviour
     private bool showGraph;            // harita yerine gorev grafi
     private MissionGraph mission;
     private RectTransform playerDot;   // haritada oyuncunun yeri
+    private RawImage legendImage;
+    private Texture2D legendTexture;
     private int shownRoom = -2;        // grafta vurgulanan dugum
     private bool playing;
     private float playTimer;
@@ -80,7 +82,13 @@ public class DungeonDebugUI : MonoBehaviour
     /// <summary>Aşama görselleştirici: adım seçimi, oynatma ve dokunun yeniden çizimi.</summary>
     void RefreshMap()
     {
-        if (showGraph) { if (playerDot != null) playerDot.gameObject.SetActive(false); RefreshMissionGraph(); return; }
+        if (showGraph)
+        {
+            if (playerDot != null) playerDot.gameObject.SetActive(false);
+            if (legendImage != null) legendImage.enabled = false;   // graf renkleri farkli
+            RefreshMissionGraph(); return;
+        }
+        if (legendImage != null) legendImage.enabled = true;
 
         LevelManager lm = Level;
         Dungeon d = (lm != null && lm.builder != null) ? lm.builder.Current : null;
@@ -182,6 +190,18 @@ public class DungeonDebugUI : MonoBehaviour
         if (lm == null || lm.builder == null || lm.builder.player == null)
         {
             playerDot.gameObject.SetActive(false);
+
+        // Renk aciklamasi: harita tek basina okunabilsin
+        GameObject leg = new GameObject("Legend", typeof(RawImage));
+        leg.transform.SetParent(mapPanel.transform, false);
+        RectTransform lrt = leg.GetComponent<RectTransform>();
+        lrt.anchorMin = lrt.anchorMax = new Vector2(0f, 1f);
+        lrt.pivot = new Vector2(0f, 1f);
+        lrt.anchoredPosition = new Vector2(12f, -424f);
+        lrt.sizeDelta = new Vector2(380f, 66f);
+        legendImage = leg.GetComponent<RawImage>();
+        legendTexture = DungeonMapTexture.RenderLegend(380, 66);
+        legendImage.texture = legendTexture;
             return;
         }
 
@@ -217,7 +237,8 @@ public class DungeonDebugUI : MonoBehaviour
         Dungeon d = lm.builder.Current;
         headerText.text = "Level " + (lm.CurrentLevel + 1) + " / " + lm.levelCount +
                           "\nRun seed: " + lm.RunSeed +
-                          "\nToplanan ödül: " + lm.CoinsCollected;
+                          "\nToplanan ödül: " + lm.CoinsCollected +
+                          "   anahtar: " + lm.KeysCollected;
 
         if (d == null) { metricsText.text = "(harita yok)"; validationText.text = ""; return; }
 
@@ -274,7 +295,7 @@ public class DungeonDebugUI : MonoBehaviour
 
     void BuildMapPanel(Canvas canvas)
     {
-        mapPanel = MakeBoxRight(canvas.transform, new Vector2(-16f, -16f), new Vector2(404f, 512f),
+        mapPanel = MakeBoxRight(canvas.transform, new Vector2(-16f, -16f), new Vector2(404f, 582f),
                                 new Color(0.06f, 0.07f, 0.10f, 0.97f));
 
         stepLabel = MakeText(mapPanel.transform, -10f, 24f, 15, Color.white, "");
@@ -302,7 +323,7 @@ public class DungeonDebugUI : MonoBehaviour
         playerDot.sizeDelta = new Vector2(9f, 9f);
         playerDot.gameObject.SetActive(false);
 
-        float y = -426f;
+        float y = -500f;
         AddSmallButton(mapPanel.transform, 12f, y, 92f, "< Geri", delegate { Step(-1); });
         AddSmallButton(mapPanel.transform, 110f, y, 184f, "Oynat / Duraklat", delegate { playing = !playing; });
         AddSmallButton(mapPanel.transform, 300f, y, 92f, "İleri >", delegate { Step(1); });
@@ -359,6 +380,7 @@ public class DungeonDebugUI : MonoBehaviour
         // Canvas kök objede duruyor; bu bileşen giderse o da gitsin
         if (canvasObject != null) Destroy(canvasObject);
         if (mapTexture != null) Destroy(mapTexture);
+        if (legendTexture != null) Destroy(legendTexture);
     }
 
     /// <summary>uGUI butonları ve giriş kutusu EventSystem olmadan hiç tepki vermez.</summary>

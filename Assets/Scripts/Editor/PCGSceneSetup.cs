@@ -33,6 +33,7 @@ public static class PCGSceneSetup
         Material matExit = Mat("M_Exit", new Color(0.20f, 0.90f, 0.45f));
         Material matEnemy = Mat("M_Enemy", new Color(0.85f, 0.22f, 0.22f));
         Material matPlayer = Mat("M_Player", new Color(0.25f, 0.55f, 0.95f));
+        Material matKey = Mat("M_Key", new Color(0.35f, 0.67f, 0.96f));    // haritadaki mavi
 
         // 2) Prefablar
         GameObject floorPf = SavePrefab("Floor", BuildFloor(matFloor));
@@ -40,6 +41,8 @@ public static class PCGSceneSetup
         GameObject coinPf = SavePrefab("Coin", BuildCoin(matCoin));
         GameObject exitPf = SavePrefab("Exit", BuildExit(matExit));
         GameObject enemyPf = SavePrefab("Enemy", BuildEnemy(matEnemy));
+        GameObject keyPf = SavePrefab("Key", BuildKey(matKey));
+        GameObject doorPf = SavePrefab("Door", BuildDoor(matKey));
 
         // 3) UI (gameOver / win yazıları, başlangıçta kapalı)
         GameObject gameOverText, winText;
@@ -60,6 +63,8 @@ public static class PCGSceneSetup
         builder.wallPrefab = wallPf;
         builder.coinPrefab = coinPf;
         builder.exitPrefab = exitPf;
+        builder.keyPrefab = keyPf;
+        builder.doorPrefab = doorPf;
         builder.enemyPrefab = enemyPf;
         builder.navSurface = surface;
         builder.player = playerAgent;
@@ -130,6 +135,44 @@ public static class PCGSceneSetup
         pad.transform.localScale = new Vector3(0.9f, 0.1f, 0.9f);
         Paint(pad, m);
         StripCollider(pad);
+        return root;
+    }
+
+    /// <summary>Alınabilir anahtar: küçük mavi küre, trigger.</summary>
+    static GameObject BuildKey(Material m)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        go.transform.localScale = new Vector3(0.5f, 0.5f, 0.5f);
+        Paint(go, m);
+        go.GetComponent<SphereCollider>().isTrigger = true;
+        go.AddComponent<Key>();
+        return go;
+    }
+
+    /// <summary>
+    /// Kilitli kapı: koridor hücresini dolduran mavi levha. NavMeshObstacle carving
+    /// ile kapalıyken NavMesh'i oyar — oyuncu gerçekten geçemez, sadece görsel değil.
+    /// Görsel ayrı çocukta: Door.cs açılınca onu kapatıyor, obstacle kökte kalıyor.
+    /// </summary>
+    static GameObject BuildDoor(Material m)
+    {
+        var root = new GameObject("Door");
+
+        var obstacle = root.AddComponent<NavMeshObstacle>();
+        obstacle.shape = NavMeshObstacleShape.Box;
+        obstacle.center = new Vector3(0f, 1f, 0f);
+        obstacle.size = new Vector3(1f, 2f, 1f);
+        obstacle.carving = true;                 // NavMesh'i oy: yol gerçekten kesilsin
+
+        var vis = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        vis.name = "Visual";
+        vis.transform.SetParent(root.transform, false);
+        vis.transform.localPosition = new Vector3(0f, 1f, 0f);
+        vis.transform.localScale = new Vector3(0.9f, 1.8f, 0.25f);
+        Paint(vis, m);
+        StripCollider(vis);                      // engel NavMeshObstacle, collider gerekmez
+
+        root.AddComponent<Door>().visual = vis;
         return root;
     }
 

@@ -91,7 +91,10 @@ Aşama 5.4'te README baştan yazılacak (Türkçe + İngilizce, v1 → v2 hikây
       anahtar, 14'ünde Boss ulaşılamazdı. İki düzeltme: kapı yerleştirme adayları
       deneyerek anahtarı erişilebilir bırakanı seçiyor (25→10), kalanları doğrulayıcı
       reddedip yeniden ürettiriyor (10→0). Bedeli ortalama 1.04 deneme.
-- [ ] Oyun tarafı: `Key.cs`, `Door.cs` (NavMeshObstacle), UI'da toplanan anahtarlar.
+- [x] Oyun tarafı: `Key.cs` (trigger, envantere girer), `Door.cs` (`NavMeshObstacle`
+      carving ile kapalıyken NavMesh'i oyar — görsel değil gerçek engel), panelde
+      toplanan anahtar sayısı. Prefablar `PCGSceneSetup` tarafından üretiliyor.
+      Envanter her level başında sıfırlanıyor.
 - [ ] Oda tipleri için kısıt tablosu (data-driven): `minDepth`, `maxCount`, `forbiddenNeighbors`.
 - [ ] Oda şablonları (L, U, büyük salon, sütunlu) — ScriptableObject "chunk"lar.
 - [ ] Ağırlıklı rastgele düşman tipi seçimi (bütçe ile "satın alma").

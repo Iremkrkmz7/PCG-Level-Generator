@@ -68,7 +68,7 @@ NavMeshAgent:
   m_Enabled: 1
   m_AgentTypeID: 0
   m_Radius: 0.25
-  m_Speed: 3.2
+  m_Speed: 2.2
   m_Acceleration: 8
   avoidancePriority: 50
   m_AngularSpeed: 120
@@ -102,6 +102,7 @@ MonoBehaviour:
   guardMax: {x: 0, y: 0}
   guardsRoom: 0
   attackRange: 1.2
+  attackDelay: 0.9
 --- !u!1 &3018224774229173925
 GameObject:
   m_ObjectHideFlags: 0

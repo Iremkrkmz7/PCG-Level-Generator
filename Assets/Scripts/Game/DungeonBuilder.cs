@@ -25,6 +25,8 @@ public class DungeonBuilder : MonoBehaviour
     public GameObject enemyPrefab;      // NPC.cs + NavMeshAgent
     public GameObject coinPrefab;       // Coin.cs (ödül)
     public GameObject exitPrefab;       // Exit.cs (trigger)
+    public GameObject keyPrefab;        // Key.cs (trigger)
+    public GameObject doorPrefab;       // Door.cs + NavMeshObstacle (carving)
 
     [Header("Sahne")]
     public NavMeshSurface navSurface;   // bu objenin üstünde, Collect Objects = Children
@@ -108,7 +110,11 @@ public class DungeonBuilder : MonoBehaviour
             for (int y = 0; y < d.Height; y++)
             {
                 Tile t = d.Tiles[x, y];
-                if (t == Tile.Floor || t == Tile.Corridor)
+                // Door da zemin ister. Eskiden hiçbir dala girmiyordu: kapı hücresinde
+                // zemin üretilmiyor, koridorun ortasında delik kalıyor ve NavMesh
+                // köprüleyemediği için oyuncu oradan GEÇEMİYORDU.
+                // Kapının kendisi (anahtarsız engelleyen obje) Aşama 2.3'te gelecek.
+                if (t == Tile.Floor || t == Tile.Corridor || t == Tile.Door)
                     Spawn(floorPrefab, CellToWorld(x, y, 0f));
                 else if (t == Tile.Wall)
                     Spawn(wallPrefab, CellToWorld(x, y, 0.5f));
@@ -209,6 +215,20 @@ public class DungeonBuilder : MonoBehaviour
                     break;
                 case SpawnKind.Exit:
                     if (exitPrefab != null) Spawn(exitPrefab, pos);
+                    break;
+
+                case SpawnKind.Key:
+                    if (keyPrefab == null) break;
+                    var k = Spawn(keyPrefab, pos + Vector3.up);          // oyuncu kapsülünün ortası
+                    var key = k.GetComponent<Key>();
+                    if (key != null) key.keyId = s.KeyId;
+                    break;
+
+                case SpawnKind.Door:
+                    if (doorPrefab == null) break;
+                    var dg = Spawn(doorPrefab, pos);
+                    var door = dg.GetComponent<Door>();
+                    if (door != null) door.keyId = s.KeyId;
                     break;
             }
         }

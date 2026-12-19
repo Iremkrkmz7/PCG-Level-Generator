@@ -65,10 +65,16 @@ namespace PCG.Core
             return region;
         }
 
+        /// <summary>
+        /// Dungeon.IsWalkable ile AYNI tanım olmalı. Door başta unutulmuştu: doğrulayıcı
+        /// haritayı tek parça görürken bölge görünümü her kapıda ikiye bölüyordu, yani
+        /// ekranda "yol yok" gibi duruyordu — harita sağlamken görselleştirme yanlıştı.
+        /// </summary>
         static bool Walkable(Tile[,] t, int w, int h, int x, int y)
         {
             if (x < 0 || y < 0 || x >= w || y >= h) return false;
-            return t[x, y] == Tile.Floor || t[x, y] == Tile.Corridor;
+            Tile tile = t[x, y];
+            return tile == Tile.Floor || tile == Tile.Corridor || tile == Tile.Door;
         }
 
         /// <summary>Verilen hücrenin bölgesi; yürünemezse -1.</summary>

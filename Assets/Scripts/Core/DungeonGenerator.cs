@@ -105,7 +105,12 @@ namespace PCG.Core
             Capture(d, "2. Graf kenarlari");
 
             CarveMissionCorridors(d);
-            Capture(d, "3. Koridorlar (A*) ve kapilar");
+
+            // Anahtar kapıyla AYNI adımda konsun. Önce kapı 3. adımda, anahtar 6. adımda
+            // çıkıyordu; aradaki adımlarda "kapı var ama anahtar yok" görünüyor ve
+            // haritanın çözülemez olduğu izlenimi veriyordu.
+            PlaceKeys(d);
+            Capture(d, "3. Koridorlar (A*), kapi ve anahtar");
 
             AssignTypesFromMission(d);
             Capture(d, "4. Oda tipleri");
@@ -114,7 +119,6 @@ namespace PCG.Core
             Capture(d, "5. Duvarlar");
 
             Populate(d, rng.Fork("population"));
-            PlaceKeys(d);
             Capture(d, "6. Yerlesim");
             return d;
         }

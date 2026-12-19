@@ -25,9 +25,22 @@ public static class DungeonMapTexture
     static readonly Color32 BossCol = new Color32(235, 70, 70, 255);
     static readonly Color32 TreasureCol = new Color32(240, 205, 60, 255);
 
-    static readonly Color32 EnemyCol = new Color32(220, 80, 80, 255);
-    static readonly Color32 RewardCol = new Color32(245, 210, 70, 255);
-    static readonly Color32 ExitCol = new Color32(60, 230, 140, 255);
+    // Her şeyin rengi AYRIK olmalı: önce kırmızı üç ayrı şey demekti (Boss odası,
+    // kapı, düşman), sarı iki şey (hazine, ödül), yeşil iki şey (Start, çıkış).
+    // Haritaya bakan biri kırmızı hücrenin kapı mı düşman mı olduğunu anlayamıyordu.
+    // Dört renk yeter; ayrımı ŞEKİL yapıyor. Dokuz ayrı renk kullanınca harita
+    // karışıyordu ve hangi noktanın ne olduğu akılda kalmıyordu.
+    //   kare   = oda işareti (başlangıç, boss, hazine)
+    //   daire  = alınabilir şey (anahtar, ödül)
+    //   üçgen  = düşman
+    //   çubuk  = kapı (yolu kesen şey)
+    //   halka  = çıkış
+    //   artı   = sen
+    static readonly Color32 EnemyCol = new Color32(235, 75, 75, 255);      // kırmızı
+    static readonly Color32 RewardCol = new Color32(240, 205, 60, 255);    // sarı
+    static readonly Color32 ExitCol = new Color32(70, 230, 110, 255);      // yeşil
+    static readonly Color32 KeyCol = new Color32(90, 170, 245, 255);       // mavi
+    static readonly Color32 DoorCol = new Color32(90, 170, 245, 255);      // mavi (anahtarla çift)
 
     /// <summary>
     /// Adımı yeni bir dokuya çizer. Çağıran eskisini Destroy etmeli.
@@ -131,6 +144,55 @@ public static class DungeonMapTexture
         return dst;
     }
 
+    /// <summary>
+    /// Haritanın altına konan renk açıklaması. Harita tek başına okunabilmeli:
+    /// hangi noktanın anahtar, hangi hücrenin kapı olduğu dışarıdan bilinmesin.
+    /// </summary>
+    public static Texture2D RenderLegend(int width, int height)
+    {
+        var px = new Color32[width * height];
+        for (int i = 0; i < px.Length; i++) px[i] = Bg;
+
+        string[] labels = { "BASLANGIC", "BOSS ODASI", "CIKIS",
+                            "ANAHTAR",   "KAPI",       "HAZINE",
+                            "DUSMAN",    "ODUL",       "SEN" };
+        Color32[] colors = { StartCol, BossCol, ExitCol,
+                             KeyCol,   DoorCol, TreasureCol,
+                             EnemyCol, RewardCol, new Color32(255, 255, 255, 255) };
+
+        const int cols = 3, rowH = 19, pad = 6, sw = 9;
+        int colW = (width - pad * 2) / cols;
+
+        for (int i = 0; i < labels.Length; i++)
+        {
+            int cx = pad + (i % cols) * colW;
+            int cy = height - pad - rowH - (i / cols) * rowH;
+
+            int gx = cx + sw / 2, gy = cy + 3 + sw / 2, gr = sw / 2;
+            switch (labels[i])
+            {
+                case "DUSMAN": Triangle(px, width, height, gx, gy, gr, colors[i]); break;
+                case "KAPI": Bar(px, width, height, gx, gy, gr, colors[i]); break;
+                case "CIKIS": Ring(px, width, height, gx, gy, gr, colors[i]); break;
+                case "ANAHTAR":
+                case "ODUL": Disc(px, width, height, gx, gy, gr, colors[i]); break;
+                default: Square(px, width, height, gx, gy, gr, colors[i]); break;
+            }
+
+            PixelFont.Draw(labels[i], cx + sw + 5, cy + 4, 1, delegate (int x, int y)
+            {
+                if (x < 0 || y < 0 || x >= width || y >= height) return;
+                px[y * width + x] = new Color32(185, 192, 205, 255);
+            });
+        }
+
+        var tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
+        tex.filterMode = FilterMode.Point;
+        tex.SetPixels32(px);
+        tex.Apply();
+        return tex;
+    }
+
     static void DrawTiles(Color32[] px, int w, DungeonStep step, int gw, int gh, int scale)
     {
         for (int gx = 0; gx < gw; gx++)
@@ -142,6 +204,9 @@ public static class DungeonMapTexture
                     case Tile.Floor: c = FloorCol; break;
                     case Tile.Corridor: c = CorridorCol; break;
                     case Tile.Wall: c = WallCol; break;
+                    // Door koridor rengiyle dolar: yol kesintisiz görünsün. Kapının
+                    // kendisi diğer her şey gibi düz bir nokta olarak çiziliyor.
+                    case Tile.Door: c = CorridorCol; break;
                     default: continue;
                 }
                 FillCell(px, w, gx, gy, scale, c);
@@ -219,7 +284,7 @@ public static class DungeonMapTexture
                 case RoomType.Treasure: c = TreasureCol; break;
                 default: continue;
             }
-            Disc(px, w, h, Mid(r.Center.X, scale), Mid(r.Center.Y, scale), Mathf.Max(2, scale), c);
+            Square(px, w, h, Mid(r.Center.X, scale), Mid(r.Center.Y, scale), MarkerRadius(scale), c);
         }
     }
 
@@ -232,13 +297,66 @@ public static class DungeonMapTexture
             {
                 case SpawnKind.Enemy: c = EnemyCol; break;
                 case SpawnKind.Reward: c = RewardCol; break;
+                case SpawnKind.Key: c = KeyCol; break;
+                case SpawnKind.Door: c = DoorCol; break;
                 default: c = ExitCol; break;
             }
-            Disc(px, w, h, Mid(s.Cell.X, scale), Mid(s.Cell.Y, scale), Mathf.Max(1, scale / 2), c);
+            int mx = Mid(s.Cell.X, scale), my = Mid(s.Cell.Y, scale), mr = MarkerRadius(scale);
+            switch (s.Kind)
+            {
+                case SpawnKind.Enemy: Triangle(px, w, h, mx, my, mr, c); break;
+                case SpawnKind.Door: Bar(px, w, h, mx, my, mr, c); break;
+                case SpawnKind.Exit: Ring(px, w, h, mx, my, mr, c); break;
+                default: Disc(px, w, h, mx, my, mr, c); break;      // anahtar, ödül
+            }
         }
     }
 
     static int Mid(int gridCoord, int scale) { return gridCoord * scale + scale / 2; }
+
+    /// <summary>Tüm işaretler aynı boyda; ayrımı şekil yapıyor.</summary>
+    static int MarkerRadius(int scale) { return Mathf.Max(3, scale * 2 / 3); }
+
+    static void Put(Color32[] px, int w, int h, int x, int y, Color32 c)
+    {
+        if (x < 0 || y < 0 || x >= w || y >= h) return;
+        px[y * w + x] = c;
+    }
+
+    static void Square(Color32[] px, int w, int h, int cx, int cy, int r, Color32 c)
+    {
+        for (int x = cx - r; x <= cx + r; x++)
+            for (int y = cy - r; y <= cy + r; y++) Put(px, w, h, x, y, c);
+    }
+
+    /// <summary>İçi boş kare: çıkış.</summary>
+    static void Ring(Color32[] px, int w, int h, int cx, int cy, int r, Color32 c)
+    {
+        for (int x = cx - r; x <= cx + r; x++)
+            for (int y = cy - r; y <= cy + r; y++)
+            {
+                bool edge = x <= cx - r + 1 || x >= cx + r - 1 || y <= cy - r + 1 || y >= cy + r - 1;
+                if (edge) Put(px, w, h, x, y, c);
+            }
+    }
+
+    /// <summary>Yukarı bakan üçgen: düşman.</summary>
+    static void Triangle(Color32[] px, int w, int h, int cx, int cy, int r, Color32 c)
+    {
+        for (int row = 0; row <= 2 * r; row++)
+        {
+            int half = (2 * r - row) / 2;
+            int y = cy - r + row;
+            for (int x = cx - half; x <= cx + half; x++) Put(px, w, h, x, y, c);
+        }
+    }
+
+    /// <summary>Yolu kesen kısa çubuk: kapı.</summary>
+    static void Bar(Color32[] px, int w, int h, int cx, int cy, int r, Color32 c)
+    {
+        for (int x = cx - r - 1; x <= cx + r + 1; x++)
+            for (int y = cy - r / 2; y <= cy + r / 2; y++) Put(px, w, h, x, y, c);
+    }
 
     static void Disc(Color32[] px, int w, int h, int cx, int cy, int r, Color32 c)
     {
