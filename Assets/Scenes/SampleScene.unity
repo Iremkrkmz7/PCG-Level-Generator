@@ -968,6 +968,8 @@ MonoBehaviour:
     EnemyBase: 0
     EnemyPerDifficulty: 2.5
     EnemyDetectionBase: 4
+    EnemySpeed: 2.2
+    CellsPerEnemy: 12
     EnemyGuardMargin: 2
     MinEnemyDistanceFromStart: 12
   nextLevelKey: 110
@@ -1004,6 +1006,7 @@ MonoBehaviour:
   visibleOnStart: 1
   uiScale: 1
   stepsPerSecond: 1.5
+  legendKey: 108
 --- !u!114 &911865365
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1021,6 +1024,7 @@ MonoBehaviour:
   visibleOnStart: 1
   uiScale: 1
   stepsPerSecond: 1.5
+  legendKey: 108
 --- !u!1 &1258872838
 GameObject:
   m_ObjectHideFlags: 0
@@ -1056,6 +1060,8 @@ MonoBehaviour:
   enemyPrefab: {fileID: 2806475175155663988, guid: 480269403978e4b46899602b982740d7, type: 3}
   coinPrefab: {fileID: 5743378931081764730, guid: 343286702d3c44347b5c6da03bb329e2, type: 3}
   exitPrefab: {fileID: 6977688819435316817, guid: 55a8bb7395edf3242bb9d0072ec9e9d3, type: 3}
+  keyPrefab: {fileID: 34649153646195808, guid: f2e0aebd8b7c23144a030dbf9564f9c8, type: 3}
+  doorPrefab: {fileID: 640708919509889322, guid: 4da14ccbb61074c41bb03dc35015e087, type: 3}
   navSurface: {fileID: 1258872840}
   player: {fileID: 848854537}
   gameOverText: {fileID: 742827301}

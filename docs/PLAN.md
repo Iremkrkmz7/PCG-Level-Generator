@@ -101,7 +101,15 @@ Aşama 5.4'te README baştan yazılacak (Türkçe + İngilizce, v1 → v2 hikây
 - [x] Hazine odası garantisi — grafta düğüm olarak var. Classic'te 16 haritanın 6'sında
       hiç çıkmıyordu; MissionGraph modunda 500 seed'de hepsinde var.
 
-**Portföy:** görev grafı ↔ harita yan yana.
+- [x] **Ekran 4 — graf ↔ harita yan yana:** `Tools > PCG > Graf + Harita` →
+      `Screenshots/graf_harita.png`. Solda görev grafı, sağda ondan üretilmiş harita.
+      Odalara graftaki düğüm numarası yazılıyor; eşleşme gözle takip edilebiliyor.
+      Panelde de üç durumlu görünüm (harita / graf / ikisi).
+- [x] Renk-şekil sistemi: dört renk + şekil (kare = oda işareti, daire = alınabilir,
+      üçgen = düşman, çubuk = kapı, halka = çıkış). Açıklama şeridi panelde (L tuşu)
+      ve bütün PNG'lerde, hepsi `DungeonMapTexture.RenderLegend` tek kaynağından.
+
+**Portföy:** görev grafı ↔ harita yan yana. ✅ `Screenshots/graf_harita.png`
 
 ## Aşama 3 — Bot oyuncu (en güçlü koz)
 - [ ] `BotPlayer`: NavMesh ile anahtar → kapı → çıkış planı; düşman algı alanından kaçınma.

@@ -31,6 +31,9 @@ public class DungeonDebugUI : MonoBehaviour
     [Tooltip("Aşama görselleştiricide saniye başına adım")]
     public float stepsPerSecond = 1.5f;
 
+    [Tooltip("Harita altindaki renk aciklamasini acip kapatan tus")]
+    public KeyCode legendKey = KeyCode.L;
+
     private GameObject canvasObject;
     private GameObject panel;
 
@@ -43,7 +46,7 @@ public class DungeonDebugUI : MonoBehaviour
     private int shownStep = -1;
     private ulong shownSeed;
     private bool showRegions;
-    private bool showGraph;            // harita yerine gorev grafi
+    private int viewMode;              // 0 harita, 1 graf, 2 ikisi birden
     private MissionGraph mission;
     private RectTransform playerDot;   // haritada oyuncunun yeri
     private RawImage legendImage;
@@ -67,6 +70,9 @@ public class DungeonDebugUI : MonoBehaviour
 
     void Update()
     {
+        if (Input.GetKeyDown(legendKey) && legendImage != null)
+            legendImage.gameObject.SetActive(!legendImage.gameObject.activeSelf);
+
         if (Input.GetKeyDown(toggleKey))
         {
             bool on = !panel.activeSelf;
@@ -82,12 +88,13 @@ public class DungeonDebugUI : MonoBehaviour
     /// <summary>Aşama görselleştirici: adım seçimi, oynatma ve dokunun yeniden çizimi.</summary>
     void RefreshMap()
     {
-        if (showGraph)
+        if (viewMode == 1)
         {
             if (playerDot != null) playerDot.gameObject.SetActive(false);
             if (legendImage != null) legendImage.enabled = false;   // graf renkleri farkli
             RefreshMissionGraph(); return;
         }
+        if (legendImage != null) legendImage.enabled = true;
         if (legendImage != null) legendImage.enabled = true;
 
         LevelManager lm = Level;
@@ -125,7 +132,19 @@ public class DungeonDebugUI : MonoBehaviour
         if (showRegions) regions = DungeonRegions.Compute(step.Tiles, d.Width, d.Height, out regionCount);
         
         // focusRegion -1: her bolge ayri renk (kopuk parca vurgusu disa aktarimda kullaniliyor)
-        mapTexture = DungeonMapTexture.Render(step, d.Width, d.Height, 380, regions, -1);
+        if (viewMode == 2)
+        {
+            // Yan yana karsilastirma: graf ustte, harita altta. Oda numaralari
+            // acik, boylece hangi dugumun hangi oda oldugu gorunuyor.
+            Texture2D g = MissionGraphTexture.Render(
+                mission ?? (mission = MissionGraphBuilder.Build(new MissionConfig(), new Rng(d.Seed).Fork("mission"))),
+                380, 186, PlayerRoom(lm));
+            Texture2D m = DungeonMapTexture.Render(step, d.Width, d.Height, 186,
+                                                   regions, -1, false, true, true);
+            mapTexture = StackVertical(g, m, 380, 380);
+            Destroy(g); Destroy(m);
+        }
+        else mapTexture = DungeonMapTexture.Render(step, d.Width, d.Height, 380, regions, -1);
         mapImage.texture = mapTexture;
         mapImage.enabled = true;
 
@@ -165,6 +184,35 @@ public class DungeonDebugUI : MonoBehaviour
         stepLabel.text = "Gorev grafi   dugum " + mission.Nodes.Count
                        + "   hazine " + mission.CountOf(NodeKind.Treasure)
                        + "   cozulebilir " + (mission.IsSolvable() ? "EVET" : "HAYIR");
+    }
+
+
+    /// <summary>İki dokuyu üst üste birleştirir (graf üstte, harita altta).</summary>
+    static Texture2D StackVertical(Texture2D top, Texture2D bottom, int w, int h)
+    {
+        var px = new Color32[w * h];
+        for (int i = 0; i < px.Length; i++) px[i] = new Color32(18, 20, 26, 255);
+
+        Paste(px, w, h, bottom, (w - bottom.width) / 2, 4);
+        Paste(px, w, h, top, (w - top.width) / 2, h - top.height - 4);
+
+        var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        tex.filterMode = FilterMode.Point;
+        tex.SetPixels32(px);
+        tex.Apply();
+        return tex;
+    }
+
+    static void Paste(Color32[] dst, int dw, int dh, Texture2D src, int x0, int y0)
+    {
+        Color32[] s = src.GetPixels32();
+        for (int y = 0; y < src.height; y++)
+            for (int x = 0; x < src.width; x++)
+            {
+                int dx = x0 + x, dy = y0 + y;
+                if (dx < 0 || dy < 0 || dx >= dw || dy >= dh) continue;
+                dst[dy * dw + dx] = s[y * src.width + x];
+            }
     }
 
 
@@ -329,8 +377,8 @@ public class DungeonDebugUI : MonoBehaviour
         AddSmallButton(mapPanel.transform, 300f, y, 92f, "İleri >", delegate { Step(1); });
         AddSmallButton(mapPanel.transform, 12f, y - 34f, 184f, "Bolgeler",
                        delegate { showRegions = !showRegions; shownStep = -1; });
-        AddSmallButton(mapPanel.transform, 208f, y - 34f, 184f, "Gorev grafi",
-                       delegate { showGraph = !showGraph; shownStep = -1; });
+        AddSmallButton(mapPanel.transform, 208f, y - 34f, 184f, "Gorunum: harita / graf / ikisi",
+                       delegate { viewMode = (viewMode + 1) % 3; shownStep = -1; });
     }
 
     void Step(int delta)

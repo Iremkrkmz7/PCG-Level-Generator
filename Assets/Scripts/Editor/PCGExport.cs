@@ -30,7 +30,7 @@ public static class PCGExport
     public static void ExportGallery()
     {
         const int cols = 4, rows = 4, cell = 240, pad = 12, labelH = 14;
-        const int headH = 78, footH = 34;
+        const int headH = 78, footH = 80;
 
         int tileW = cell + pad, tileH = cell + labelH + pad;
         int w = cols * tileW + pad;
@@ -81,10 +81,9 @@ public static class PCGExport
                        "   SABIT: ODA SAYISI 12",
              pad, h - 72, 2, Sub, w - pad * 2);
 
-        // Alt açıklama: renkler ne demek
-        Text(px, w, h, "YESIL = BASLANGIC   KIRMIZI = BOSS/CIKIS   SARI = HAZINE   " +
-                       "NOKTALAR = DUSMAN VE ODUL",
-             pad, 12, 2, Sub, w - pad * 2);
+        // Alt açıklama: DungeonMapTexture.RenderLegend ile ÇİZİCİYLE AYNI kaynaktan.
+        // Elle yazılan satır renkler değişince eskiyordu ve yanlış bilgi veriyordu.
+        BlitLegend(px, w, h, pad, 10, w - pad * 2, 66);
 
         Save(px, w, h, "galeri_16_seed.png");
     }
@@ -154,6 +153,61 @@ public static class PCGExport
                   rep.Errors.Count + " hata buldu: " + err);
     }
 
+    // ---------- 3) Graf + harita yan yana (Ekran 4) ----------
+
+    [MenuItem("Tools/PCG/Graf + Harita", false, 22)]
+    public static void ExportGraphAndMap()
+    {
+        const int side = 430, pad = 18, headH = 86, footH = 84, capH = 24;
+
+        var cfg = new GeneratorConfig { Mode = GenerationMode.MissionGraph };
+
+        // Kilit-anahtarı olan, okunaklı boyda bir harita ara
+        Dungeon d = null;
+        for (ulong s = 1; s <= 40; s++)
+        {
+            Dungeon c = new DungeonGenerator(cfg).Generate(s);
+            if (!c.Validation.IsValid || c.Mission == null) continue;
+
+            bool hasLock = false;
+            foreach (MissionEdge e in c.Mission.Edges) if (e.Kind == EdgeKind.Locked) hasLock = true;
+            if (hasLock && c.Rooms.Count >= 9) { d = c; break; }
+        }
+
+        if (d == null) { Debug.LogWarning("[PCG] Uygun harita bulunamadı."); return; }
+
+        Texture2D graph = MissionGraphTexture.Render(d.Mission, side, side);
+        Texture2D map = DungeonMapTexture.Render(d.Snapshot("final"), d.Width, d.Height, side,
+                                                 null, -1, false, true, true);
+
+        int w = pad * 3 + side * 2;
+        int h = headH + capH + side + footH + pad;
+        var px = NewCanvas(w, h);
+
+        int top = h - headH - capH - side;
+        Blit(px, w, h, graph, pad, top);
+        Blit(px, w, h, map, pad * 2 + side, top + (side - map.height) / 2);
+
+        Text(px, w, h, "ONCE GOREV GRAFI", pad, top + side + 4, 2, Good, side);
+        Text(px, w, h, "SONRA HARITA", pad * 2 + side, top + side + 4, 2, Good, side);
+
+        Text(px, w, h, "GOREV GRAFI  ->  HARITA", pad, h - 32, 3, Title, w - pad * 2);
+        // İki satır da aynı ölçekte kalsın diye kısa tutuldu; uzun satır otomatik
+        // küçülüyor ve yan yana dengesiz duruyordu.
+        Text(px, w, h, "ONCE YAPI KURULUR, SONRA HARITAYA YERLESTIRILIR.",
+             pad, h - 54, 2, Sub, w - pad * 2);
+        Text(px, w, h, "SOLDAKI HER DUGUM SAGDA AYNI NUMARALI ODA.",
+             pad, h - 74, 2, Sub, w - pad * 2);
+
+        BlitLegend(px, w, h, pad, 10, w - pad * 2, 66);
+
+        Object.DestroyImmediate(graph);
+        Object.DestroyImmediate(map);
+        Save(px, w, h, "graf_harita.png");
+
+        Debug.Log("[PCG] Graf+harita: " + d.Rooms.Count + " oda, seed " + d.Seed);
+    }
+
     /// <summary>Kapatılınca haritayı ikiye bölen ilk koridor hücresi; yoksa (-1,-1).</summary>
     static Cell FindCutCorridor(Dungeon d, int before)
     {
@@ -199,6 +253,14 @@ public static class PCGExport
         });
     }
 
+    /// <summary>Renk/şekil açıklamasını görselin altına basar.</summary>
+    static void BlitLegend(Color32[] px, int w, int h, int x, int y, int lw, int lh)
+    {
+        Texture2D legend = DungeonMapTexture.RenderLegend(lw, lh);
+        Blit(px, w, h, legend, x, y);
+        Object.DestroyImmediate(legend);
+    }
+
     static void Blit(Color32[] dst, int dw, int dh, Texture2D src, int x0, int y0)
     {
         Color32[] s = src.GetPixels32();
@@ -214,7 +276,7 @@ public static class PCGExport
     static void SaveStrip(Texture2D[] parts, string[] captions, string[] details, Color32[] colors,
                           string footer, string file)
     {
-        const int pad = 16, capH = 44, footH = 30;
+        const int pad = 16, capH = 44, footH = 96;   // açıklama şeridi + alt yazı
         int w = pad, mapH = 0;
         foreach (Texture2D t in parts) { w += t.width + pad; if (t.height > mapH) mapH = t.height; }
         int h = mapH + capH + footH + pad * 2;
@@ -231,7 +293,8 @@ public static class PCGExport
             x += parts[i].width + pad;
         }
 
-        Text(px, w, h, footer, pad, 14, 2, Sub, w - pad * 2);
+        Text(px, w, h, footer, pad, footH + 56, 2, Sub, w - pad * 2);
+        BlitLegend(px, w, h, pad, 10, w - pad * 2, 66);
         Save(px, w, h, file);
     }
 

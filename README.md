@@ -55,6 +55,31 @@ kırmızı; doğrulayıcı bunu yakalayıp yeni deneme istiyor:
 
 ![doğrulama demosu](Screenshots/dogrulama_once_sonra.png)
 
+### Görev grafı → harita (Aşama 2)
+
+Önce oyuncunun ne yapacağı kurulur — Start, savaş, anahtar, kilitli kapı, boss — sonra bu
+yapı haritaya yerleştirilir. Soldaki her düğüm sağda aynı numaralı oda:
+
+![graf ve harita](Screenshots/graf_harita.png)
+
+Böylece hazine odası, kilit-anahtar zinciri ve kritik yol **garanti** olur; tesadüfe
+kalmaz. Eski yolda (Classic mod) hazine odası 16 haritanın 6'sında hiç çıkmıyordu.
+Anahtarın kapıdan önce erişilebilir olduğu hem grafta hem **harita üzerinde** doğrulanır;
+geçemeyen harita atılıp yeniden üretilir.
+
+Haritalardaki işaretler — **şekil kategoriyi, renk kimliği** söyler:
+
+| Şekil | Anlamı | |
+|---|---|---|
+| **Kare** | oda işareti | 🟩 başlangıç · 🟥 boss · 🟨 hazine |
+| **Daire** | alınabilir | 🔵 anahtar · 🟡 ödül |
+| **Üçgen** | düşman | 🔺 |
+| **Çubuk** | yolu kesen kapı | 🟦 |
+| **Halka** | çıkış | 🟩 |
+| **Nokta** | oyuncu | ⚪ |
+
+Anahtar ve kapı aynı renktir çünkü bir çifttir: mavi daireyi al, mavi çubuk açılır.
+
 ### Mimari
 
 - `Assets/Scripts/Core/` — **saf C#**, `UnityEngine` kullanmaz. Unity açmadan derlenir ve test edilir.

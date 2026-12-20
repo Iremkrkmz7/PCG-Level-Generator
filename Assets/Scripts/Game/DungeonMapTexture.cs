@@ -73,6 +73,17 @@ public static class DungeonMapTexture
     public static Texture2D Render(DungeonStep step, int gridW, int gridH, int targetPixels,
                                    int[,] regions, int focusRegion, bool showGraph, bool crop)
     {
+        return Render(step, gridW, gridH, targetPixels, regions, focusRegion, showGraph, crop, false);
+    }
+
+    /// <summary>
+    /// showRoomIds: her odanın merkezine görev grafındaki düğüm numarasını yazar.
+    /// "Graf ↔ harita" görselinin asıl anlamı bu — soldaki düğüm 5, sağdaki oda 5.
+    /// </summary>
+    public static Texture2D Render(DungeonStep step, int gridW, int gridH, int targetPixels,
+                                   int[,] regions, int focusRegion, bool showGraph, bool crop,
+                                   bool showRoomIds)
+    {
         int cx0 = 0, cy0 = 0, cw = gridW, ch = gridH;
         if (crop) Bounds(step, gridW, gridH, out cx0, out cy0, out cw, out ch);
 
@@ -98,8 +109,11 @@ public static class DungeonMapTexture
             DrawEdges(px, w, h, step.Loop, step, scale, LoopCol, 2);
         }
 
-        DrawSpawns(px, w, h, step, scale);
+        // Oda işaretleri ÖNCE: çıkış ile Boss odası işareti aynı hücrede duruyor ve
+        // kırmızı kare yeşil halkanın üstüne binip çıkışı görünmez yapıyordu.
         DrawRoomMarkers(px, w, h, step, scale);
+        DrawSpawns(px, w, h, step, scale);
+        if (showRoomIds) DrawRoomIds(px, w, h, step, scale);
 
         if (crop) { px = Crop(px, w, h, cx0 * scale, cy0 * scale, cw * scale, ch * scale); w = cw * scale; h = ch * scale; }
 
@@ -285,6 +299,24 @@ public static class DungeonMapTexture
                 default: continue;
             }
             Square(px, w, h, Mid(r.Center.X, scale), Mid(r.Center.Y, scale), MarkerRadius(scale), c);
+        }
+    }
+
+    /// <summary>Oda numaraları: graftaki düğüm numarasıyla aynı.</summary>
+    static void DrawRoomIds(Color32[] px, int w, int h, DungeonStep step, int scale)
+    {
+        for (int i = 0; i < step.Rooms.Count; i++)
+        {
+            string id = i.ToString();
+            int tw = PixelFont.Width(id, 2);
+            int x = Mid(step.Rooms[i].Center.X, scale) - tw / 2;
+            int y = Mid(step.Rooms[i].Center.Y, scale) + MarkerRadius(scale) + 3;
+
+            PixelFont.Draw(id, x, y, 2, delegate (int px2, int py2)
+            {
+                if (px2 < 0 || py2 < 0 || px2 >= w || py2 >= h) return;
+                px[py2 * w + px2] = new Color32(235, 238, 245, 255);
+            });
         }
     }
 
