@@ -31,6 +31,10 @@ namespace PCG.Core
         private readonly bool[] _closed;
         private int _search;
 
+        // Kilit bölgeleri (yalnızca MissionGraph): hücre hangi bölgede, yoksa -1
+        private int[] _zone, _roomZones;
+        private int _zoneA, _zoneB;
+
         private Node[] _heap = new Node[256];
         private int _heapCount;
 
@@ -46,21 +50,28 @@ namespace PCG.Core
         }
 
         /// <summary>
+        /// Aynı anahtarları gerektiren odalar bir bölgedir. Verilince bir bölgenin
+        /// koridoru başka bölgeye değmekten kaçınır; yoksa kapının yanından geçiliyordu.
+        /// </summary>
+        public void SeparateZones(int[] roomZones)
+        {
+            _roomZones = roomZones;
+            _zone = new int[_w * _h];
+            for (int x = 0; x < _w; x++)
+                for (int y = 0; y < _h; y++)
+                    _zone[Index(x, y)] = _roomAt[x, y] < 0 ? -1 : roomZones[_roomAt[x, y]];
+        }
+
+        /// <summary>
         /// İki oda merkezi arasında yol açar. Yol üzerindeki boş hücreler koridora
         /// dönüşür; oda zeminine dokunulmaz. Yol bulunamazsa false döner.
         /// </summary>
         public bool Carve(Cell from, Cell to, int roomA, int roomB)
         {
-            return Carve(from, to, roomA, roomB, null);
-        }
-
-        /// <summary>path verilirse açılan yol oraya yazılır (kapı yerleştirmek için).</summary>
-        public bool Carve(Cell from, Cell to, int roomA, int roomB, System.Collections.Generic.List<Cell> path)
-        {
-            if (path != null) path.Clear();
             int start = Index(from.X, from.Y);
             int goal = Index(to.X, to.Y);
             if (start == goal) return true;
+            if (_zone != null) { _zoneA = _roomZones[roomA]; _zoneB = _roomZones[roomB]; }
 
             _search++;
             _heapCount = 0;
@@ -76,7 +87,7 @@ namespace PCG.Core
                 if (_closed[cur]) continue;
                 _closed[cur] = true;
 
-                if (cur == goal) { Paint(cur, path); return true; }
+                if (cur == goal) { Paint(cur); return true; }
 
                 int cx = cur % _w, cy = cur / _w;
                 TryStep(cur, cx + 1, cy, goal, roomA, roomB);
@@ -97,7 +108,7 @@ namespace PCG.Core
             Touch(next);
             if (_closed[next]) return;
 
-            int cost = _g[cur] + CostOf(nx, ny, roomA, roomB);
+            int cost = _g[cur] + CostOf(nx, ny, roomA, roomB) + (TouchesOtherZone(nx, ny) ? _cfg.LockedSideCost : 0);
             if (cost >= _g[next]) return;
 
             _g[next] = cost;
@@ -124,6 +135,19 @@ namespace PCG.Core
             return _cfg.EmptyCellCost + (HasCorridorNeighbor(x, y) ? _cfg.ParallelCorridorPenalty : 0);
         }
 
+        private bool TouchesOtherZone(int x, int y)
+        {
+            return _zone != null && (IsOtherZone(x, y) || IsOtherZone(x + 1, y) || IsOtherZone(x - 1, y)
+                                     || IsOtherZone(x, y + 1) || IsOtherZone(x, y - 1));
+        }
+
+        private bool IsOtherZone(int x, int y)
+        {
+            if (x < 0 || y < 0 || x >= _w || y >= _h) return false;
+            int z = _zone[Index(x, y)];
+            return z >= 0 && z != _zoneA && z != _zoneB;
+        }
+
         private bool HasCorridorNeighbor(int x, int y)
         {
             return (x + 1 < _w && _d.Tiles[x + 1, y] == Tile.Corridor)
@@ -142,13 +166,16 @@ namespace PCG.Core
             return (dx + dy) * _cfg.CorridorReuseCost;
         }
 
-        private void Paint(int cell, System.Collections.Generic.List<Cell> path)
+        private void Paint(int cell)
         {
             while (cell >= 0)
             {
                 int x = cell % _w, y = cell / _w;
-                if (_d.Tiles[x, y] == Tile.Empty) _d.Tiles[x, y] = Tile.Corridor;
-                if (path != null) path.Add(new Cell(x, y));
+                if (_d.Tiles[x, y] == Tile.Empty)
+                {
+                    _d.Tiles[x, y] = Tile.Corridor;
+                    if (_zone != null && _zoneA == _zoneB) _zone[cell] = _zoneA;      // kilitli koridor bölge değiştirir
+                }
                 cell = _from[cell];
             }
         }

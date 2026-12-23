@@ -99,8 +99,30 @@ namespace PCG.Core
 
                 // Start'tan Boss'a doğrudan kestirme bütün görevi atlatır; bir önceki odaya bağla
                 if (to == 0 && from == spine.Count - 1) from--;
-                g.AddEdge(spine[from], spine[to], EdgeKind.Shortcut);
+
+                // Kestirme kilitli kapının etrafından dolaşmasın: kilidi aşıyorsa o da
+                // aynı anahtarla açılır. İki kilidi birden aşamaz, ilki boşa düşerdi.
+                int key = -1;
+                for (int i = from - 1; i >= to; i--)
+                {
+                    int gate = GateAt(g, spine, i);
+                    if (gate < 0) continue;
+                    if (key >= 0) { to = i + 1; break; }
+                    key = gate;
+                }
+                if (from - to < 2) continue;                  // arada atlanacak oda kalmadı
+
+                if (key >= 0) g.AddEdge(spine[from], spine[to], EdgeKind.Locked, key);
+                else g.AddEdge(spine[from], spine[to], EdgeKind.Shortcut);
             }
+        }
+
+        /// <summary>Omurganın i. kenarı kilitliyse anahtar numarası, değilse -1.</summary>
+        static int GateAt(MissionGraph g, List<int> spine, int i)
+        {
+            foreach (MissionEdge e in g.Edges)
+                if (e.Kind == EdgeKind.Locked && e.From == spine[i] && e.To == spine[i + 1]) return e.KeyId;
+            return -1;
         }
 
         /// <summary>

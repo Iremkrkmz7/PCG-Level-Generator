@@ -96,6 +96,7 @@ namespace PCG.Core
         public int EmptyCellCost = 10;           // boş hücreyi kazmak: normal bedel
         public int ParallelCorridorPenalty = 8;  // koridora bitişik boş hücre: yan yana koridor olmasın
         public int ForeignRoomCost = 60;         // başka odanın içinden geçmek: etrafından dolaş
+        public int LockedSideCost = 300;         // kilidin öbür tarafına değmek: iki taraf kapı dışında birleşmesin
         public int MaxGenerationRetries = 10;
 
         /// <summary>

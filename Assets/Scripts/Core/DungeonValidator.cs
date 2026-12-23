@@ -75,8 +75,6 @@ namespace PCG.Core
             foreach (var sp in d.Spawns)
                 if (sp.Kind == SpawnKind.Door) doorKey[Pack(sp.Cell)] = sp.KeyId;
 
-            if (doorKey.Count == 0) return;
-
             var keys = new HashSet<int>();
             bool[,] seen;
             while (true)
@@ -97,6 +95,16 @@ namespace PCG.Core
             var boss = d.BossRoom.Center;
             if (!seen[boss.X, boss.Y])
                 rep.Errors.Add("Boss'a kilit-anahtar zinciriyle ulaşılamıyor");
+
+            // Anahtar gerçekten gerekli mi: o tek anahtar eksikken Boss'a varılamamalı
+            foreach (var sp in d.Spawns)
+            {
+                if (sp.Kind != SpawnKind.Key) continue;
+                var others = new HashSet<int>(doorKey.Values);
+                others.Remove(sp.KeyId);
+                if (ReachableWithKeys(d, others, doorKey)[boss.X, boss.Y])
+                    rep.Errors.Add("Anahtar #" + sp.KeyId + " gereksiz: kapının etrafından dolaşılabiliyor");
+            }
         }
 
         private static long Pack(Cell c) { return ((long)c.X << 32) | (uint)c.Y; }
