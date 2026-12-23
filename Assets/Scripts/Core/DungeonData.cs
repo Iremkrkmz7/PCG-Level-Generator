@@ -10,6 +10,23 @@ namespace PCG.Core
 
     public enum GenerationMode { Classic, MissionGraph }
 
+    /// <summary>
+    /// Düşman çeşidi. Oda bütçesi bir "para": pahalı düşman az, ucuz düşman çok
+    /// gelir. MinDepth sayesinde ağır tipler ancak zindanın derinlerinde çıkar.
+    /// [Serializable]: Inspector'dan ayarlanabilsin.
+    /// </summary>
+    [System.Serializable]
+    public class EnemyType
+    {
+        public string Name = "Normal";
+        public int Cost = 2;              // bütçeden düşen miktar
+        public float Weight = 1f;         // seçilme ağırlığı
+        public int MinDepth;              // bu derinlikten önce hiç çıkmaz
+        public float SizeScale = 1f;      // görsel boy
+        public float SpeedScale = 1f;     // EnemySpeed çarpanı
+        public float DetectionBonus;      // görüş menziline eklenir
+    }
+
     public enum SpawnKind { Enemy, Reward, Exit, Key, Door }
 
     public struct Cell
@@ -24,11 +41,18 @@ namespace PCG.Core
         public int Id;
         public int X, Y, W, H;          // sol-alt köşe + boyut (grid hücresi)
         public RoomType Type = RoomType.Normal;
+        public RoomShape Shape = RoomShape.Rect;
         public int Depth;               // Start odasına oda-grafı üzerinde BFS uzaklığı
         public float Difficulty;        // 0..1, Depth / maxDepth
         public readonly List<int> Neighbors = new List<int>();
 
         public Cell Center { get { return new Cell(X + W / 2, Y + H / 2); } }
+
+        /// <summary>Dünya hücresi bu odanın zemini mi (şekil maskesine göre)?</summary>
+        public bool IsFloorAt(int wx, int wy)
+        {
+            return RoomShapes.IsFloor(Shape, W, H, wx - X, wy - Y);
+        }
 
         public bool Overlaps(Room o, int padding)
         {
@@ -51,6 +75,7 @@ namespace PCG.Core
         public int RoomId;
         public int Tier;                // düşman/ödül seviyesi (zorlukla artar)
         public int KeyId;               // Key ve Door için eşleşme numarası (-1 = yok)
+        public int TypeIndex;           // Enemy için GeneratorConfig.EnemyTypes indeksi
     }
 
     [System.Serializable]
@@ -71,7 +96,6 @@ namespace PCG.Core
         public int EmptyCellCost = 10;           // boş hücreyi kazmak: normal bedel
         public int ParallelCorridorPenalty = 8;  // koridora bitişik boş hücre: yan yana koridor olmasın
         public int ForeignRoomCost = 60;         // başka odanın içinden geçmek: etrafından dolaş
-        public int TreasureRooms = 2;
         public int MaxGenerationRetries = 10;
 
         /// <summary>
@@ -91,6 +115,19 @@ namespace PCG.Core
         // görünmüyor ve ayarlanamıyordu.
         public MissionConfig Mission = new MissionConfig();
 
+        /// <summary>
+        /// Oda tipi kuralları. MissionGraph'ta kestirme bazen Boss'u Start'ın yanına
+        /// getiriyordu (500 haritanın 101'i); tablo bunu her iki modda da engeller.
+        /// </summary>
+        public System.Collections.Generic.List<RoomRule> RoomRules =
+            new System.Collections.Generic.List<RoomRule>
+            {
+                new RoomRule { Type = RoomType.Boss, MinDepth = 2, MaxCount = 1,
+                               ForbiddenNeighbors = { RoomType.Start } },
+                new RoomRule { Type = RoomType.Treasure, MinDepth = 2, MaxCount = 2,
+                               ForbiddenNeighbors = { RoomType.Start, RoomType.Boss } },
+            };
+
         // Zorluk / popülasyon
         public float EnemyBase = 0f;
         public float EnemyPerDifficulty = 2.5f; // en derin oda ~ base + bu kadar düşman
@@ -104,6 +141,24 @@ namespace PCG.Core
         // bakıyordu; 5x5 bir odanın içi 3x3 = 9 hücre ve oraya 2-3 düşman düşebiliyordu,
         // oyuncunun kaçacak yeri kalmıyordu. Küçük oda artık az düşman alır ya da hiç almaz.
         public int CellsPerEnemy = 12;
+
+        /// <summary>
+        /// Düşman çeşitleri. Oda bütçesi bunlardan "satın alıyor": ucuz olandan
+        /// çok, pahalı olandan az. Liste boşsa düşman çıkmaz.
+        /// </summary>
+        public System.Collections.Generic.List<EnemyType> EnemyTypes =
+            new System.Collections.Generic.List<EnemyType>
+            {
+                new EnemyType { Name = "Kucuk",  Cost = 1, Weight = 1.5f, MinDepth = 0,
+                                SizeScale = 0.75f, SpeedScale = 1.25f, DetectionBonus = 0f },
+                new EnemyType { Name = "Normal", Cost = 2, Weight = 2f, MinDepth = 1,
+                                SizeScale = 1f,    SpeedScale = 1f,    DetectionBonus = 1f },
+                new EnemyType { Name = "Agir",   Cost = 4, Weight = 1f, MinDepth = 2,
+                                SizeScale = 1.4f,  SpeedScale = 0.7f,  DetectionBonus = 2f },
+            };
+
+        /// <summary>Bütçe çarpanı. 1.5: harita başına düşman, tiplerden önceki sayıya en yakın (500 seed: 14.4 → 15.1).</summary>
+        public float EnemyBudgetScale = 1.5f;
         public float EnemyGuardMargin = 2f;     // düşman odasının kaç hücre dışına kadar kovalar
 
         // Başlangıç hücresine Manhattan uzaklık. Öklid karşılığı en kötü durumda bunun 1/√2'si;
@@ -266,7 +321,7 @@ namespace PCG.Core
                 for (int y = 0; y < Height; y++) { h ^= (byte)Tiles[x, y]; h *= 1099511628211UL; }
             foreach (var s in Spawns)
             {
-                h ^= (ulong)((s.Cell.X << 16) | (s.Cell.Y << 4) | (int)s.Kind); h *= 1099511628211UL;
+                h ^= (ulong)(((long)s.TypeIndex << 32) | (long)((s.Cell.X << 16) | (s.Cell.Y << 4) | (int)s.Kind)); h *= 1099511628211UL;
             }
             return h;
         }

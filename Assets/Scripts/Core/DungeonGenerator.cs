@@ -57,6 +57,7 @@ namespace PCG.Core
 
             PlaceRooms(d, rng.Fork("rooms"));
             if (d.Rooms.Count < 2) return d;
+            PickShapes(d, rng.Fork("shapes"));
 
             // Odalar burada kazılıyor (koridorlardan önce) ki 1. adımın anlık görüntüsünde
             // gerçek oda zeminleri olsun. Bölge görselleştirmesi ancak böyle anlam kazanıyor:
@@ -91,6 +92,10 @@ namespace PCG.Core
             d.Mission = MissionGraphBuilder.Build(_cfg.Mission, rng.Fork("mission"));
             if (!MissionLayout.Place(d, d.Mission, _cfg, rng.Fork("rooms"))) return d;
 
+            // Tipler graftan belli; şekil seçimi tipe bağlı olduğu için kazımadan
+            // ÖNCE işaretleniyor. Derinlik ve zorluk sonra, kenarlar kurulunca.
+            TagTypesFromMission(d);
+            PickShapes(d, rng.Fork("shapes"));
             CarveRooms(d);
             Capture(d, "1. Odalar (graf yerleşimi)");
 
@@ -137,7 +142,7 @@ namespace PCG.Core
             foreach (var r in d.Rooms)
                 for (int x = r.X; x < r.X + r.W; x++)
                     for (int y = r.Y; y < r.Y + r.H; y++)
-                        roomAt[x, y] = r.Id;
+                        if (r.IsFloorAt(x, y)) roomAt[x, y] = r.Id;
 
             // İki geçiş. Kapılar ancak BÜTÜN koridorlar açıldıktan sonra konabilir:
             // tek geçişte, kapıyı test ederken haritanın geri kalanı henüz kazılmamış
@@ -224,8 +229,8 @@ namespace PCG.Core
             return false;
         }
 
-        /// <summary>Oda tipleri graftan gelir; derinlik ve zorluk yine BFS ile hesaplanır.</summary>
-        private void AssignTypesFromMission(Dungeon d)
+        /// <summary>Yalnızca tipleri işaretler; kazımadan önce şekil seçebilmek için ayrıldı.</summary>
+        private static void TagTypesFromMission(Dungeon d)
         {
             for (int i = 0; i < d.Rooms.Count && i < d.Mission.Nodes.Count; i++)
             {
@@ -237,6 +242,12 @@ namespace PCG.Core
                     default: d.Rooms[i].Type = RoomType.Normal; break;
                 }
             }
+        }
+
+        /// <summary>Oda tipleri graftan gelir; derinlik ve zorluk yine BFS ile hesaplanır.</summary>
+        private void AssignTypesFromMission(Dungeon d)
+        {
+            TagTypesFromMission(d);
 
             if (d.StartRoomId < 0 || d.BossRoomId < 0) return;
 
@@ -411,7 +422,16 @@ namespace PCG.Core
             foreach (var r in d.Rooms)
                 for (int x = r.X; x < r.X + r.W; x++)
                     for (int y = r.Y; y < r.Y + r.H; y++)
-                        d.Tiles[x, y] = Tile.Floor;
+                        if (r.IsFloorAt(x, y)) d.Tiles[x, y] = Tile.Floor;
+        }
+
+        /// <summary>
+        /// Oda şekillerini seçer. Kazımadan önce çalışmalı; tip bilgisi varsa
+        /// (MissionGraph modunda graftan geliyor) ona göre, yoksa genel seçim.
+        /// </summary>
+        private static void PickShapes(Dungeon d, Rng rng)
+        {
+            foreach (var r in d.Rooms) r.Shape = RoomShapes.Pick(r.Type, r.W, r.H, rng);
         }
 
         // ---------- 3) Grid'e işleme ----------
@@ -426,7 +446,7 @@ namespace PCG.Core
             foreach (var r in d.Rooms)
                 for (int x = r.X; x < r.X + r.W; x++)
                     for (int y = r.Y; y < r.Y + r.H; y++)
-                        roomAt[x, y] = r.Id;
+                        if (r.IsFloorAt(x, y)) roomAt[x, y] = r.Id;
 
             // Koridorlar A* ile açılır. Kenar sırası sabit olduğu için sonuç deterministik;
             // sıra önemli çünkü her yol kendinden öncekileri yeniden kullanabiliyor.
@@ -485,8 +505,8 @@ namespace PCG.Core
             // Kural: Treasure odaları Start/Boss olmayan çıkmaz uçlar; derin olan önce
             var candidates = d.Rooms.FindAll(r => r.Type == RoomType.Normal && r.Neighbors.Count == 1);
             candidates.Sort((a, b) => b.Depth.CompareTo(a.Depth));
-            for (int i = 0; i < candidates.Count && i < _cfg.TreasureRooms; i++)
-                candidates[i].Type = RoomType.Treasure;
+            foreach (var r in candidates)
+                if (RoomRules.Allows(d, r, RoomType.Treasure, _cfg.RoomRules)) r.Type = RoomType.Treasure;
         }
 
         // ---------- 5) Duvarlar ----------
@@ -527,20 +547,63 @@ namespace PCG.Core
 
                 if (r.Type == RoomType.Start) continue;   // Kural: başlangıç odası güvenli
 
-                int budget = (int)System.Math.Round(_cfg.EnemyBase + r.Difficulty * _cfg.EnemyPerDifficulty);
+                float density = _cfg.EnemyBase + r.Difficulty * _cfg.EnemyPerDifficulty;
 
                 // Oda ne kadar küçükse o kadar az düşman: kaçacak yer kalsın
-                int interior = (r.W - 2) * (r.H - 2);
-                int cap = _cfg.CellsPerEnemy > 0 ? interior / _cfg.CellsPerEnemy : budget;
-                if (budget > cap) budget = cap;
-                for (int i = 0; i < budget; i++)
+                int cap = _cfg.CellsPerEnemy > 0 ? InteriorFloor(r) / _cfg.CellsPerEnemy : int.MaxValue;
+
+                // Oda bütçesiyle düşman "satın alınır": pahalı gelen odada sayı azalır
+                int money = (int)System.Math.Round(density * _cfg.EnemyBudgetScale);
+                for (int i = 0; i < cap && money > 0; i++)
                 {
                     Cell c;
                     if (!TryRandomInterior(r, rng, taken, out c)) break;
-                    if (Manhattan(c, start) < _cfg.MinEnemyDistanceFromStart) continue;
-                    d.Spawns.Add(new SpawnPoint { Kind = SpawnKind.Enemy, Cell = c, RoomId = r.Id, Tier = tier });
+
+                    int type = PickEnemy(money, r.Depth, Manhattan(c, start), rng);
+                    if (type < 0) continue;                       // bu hücreye uygun düşman yok
+                    money -= System.Math.Max(1, _cfg.EnemyTypes[type].Cost);
+                    d.Spawns.Add(new SpawnPoint { Kind = SpawnKind.Enemy, Cell = c, RoomId = r.Id, Tier = tier, TypeIndex = type });
                 }
             }
+        }
+
+        /// <summary>
+        /// Paranın yettiği, bu derinlikte çıkabilen ve oyuncuyu doğduğu anda göremeyecek
+        /// kadar uzak tiplerden ağırlıklı rastgele seçer. Uygun tip yoksa -1.
+        /// </summary>
+        private int PickEnemy(int money, int depth, int distanceToStart, Rng rng)
+        {
+            float total = 0f;
+            foreach (var t in _cfg.EnemyTypes) if (CanBuy(t, money, depth, distanceToStart)) total += t.Weight;
+            if (total <= 0f) return -1;
+
+            float roll = rng.Value() * total;
+            int last = -1;
+            for (int i = 0; i < _cfg.EnemyTypes.Count; i++)
+            {
+                if (!CanBuy(_cfg.EnemyTypes[i], money, depth, distanceToStart)) continue;
+                last = i;
+                roll -= _cfg.EnemyTypes[i].Weight;
+                if (roll < 0f) break;
+            }
+            return last;
+        }
+
+        private bool CanBuy(EnemyType t, int money, int depth, int distanceToStart)
+        {
+            // Daha uzağı gören tip Start'tan o kadar daha uzakta doğar (Manhattan = Öklid * √2, en kötü durum)
+            int minDistance = _cfg.MinEnemyDistanceFromStart + (int)System.Math.Ceiling(t.DetectionBonus * 1.4143f);
+            return t.Weight > 0f && t.Cost <= money && depth >= t.MinDepth && distanceToStart >= minDistance;
+        }
+
+        /// <summary>Odanın kenara yapışık olmayan zemin hücreleri; şeklin kesik kısmı sayılmaz.</summary>
+        private static int InteriorFloor(Room r)
+        {
+            int n = 0;
+            for (int x = r.X + 1; x < r.X + r.W - 1; x++)
+                for (int y = r.Y + 1; y < r.Y + r.H - 1; y++)
+                    if (r.IsFloorAt(x, y)) n++;
+            return n;
         }
 
         /// <summary>Oda içinde, kenara yapışık olmayan, boş bir hücre seçer.</summary>
@@ -550,6 +613,7 @@ namespace PCG.Core
             {
                 int x = rng.Range(r.X + 1, r.X + r.W - 1);
                 int y = rng.Range(r.Y + 1, r.Y + r.H - 1);
+                if (!r.IsFloorAt(x, y)) continue;                 // şekil deliği: spawn konamaz
                 if (taken.Add(Key(x, y))) { cell = new Cell(x, y); return true; }
             }
             cell = default(Cell);

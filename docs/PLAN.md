@@ -95,9 +95,14 @@ Aşama 5.4'te README baştan yazılacak (Türkçe + İngilizce, v1 → v2 hikây
       carving ile kapalıyken NavMesh'i oyar — görsel değil gerçek engel), panelde
       toplanan anahtar sayısı. Prefablar `PCGSceneSetup` tarafından üretiliyor.
       Envanter her level başında sıfırlanıyor.
-- [ ] Oda tipleri için kısıt tablosu (data-driven): `minDepth`, `maxCount`, `forbiddenNeighbors`.
-- [ ] Oda şablonları (L, U, büyük salon, sütunlu) — ScriptableObject "chunk"lar.
-- [ ] Ağırlıklı rastgele düşman tipi seçimi (bütçe ile "satın alma").
+- [x] Oda tipi kural tablosu (`RoomRules`): `MinDepth`, `MaxCount`, `ForbiddenNeighbors`.
+      Üretici ve doğrulayıcı aynı tabloya bakıyor. MissionGraph'ta 500 haritanın 101'inde
+      Boss, 119'unda hazine Start'a komşuydu; ikisi de 0'a indi.
+- [x] Oda şekilleri (`RoomShapes`): L, U, artı, sütunlu salon. ScriptableObject yerine saf C#
+      maske — Core Unity'siz kalıyor. Kural: oda merkezi her şekilde zemin.
+- [x] Düşman çeşitleri: oda bütçesiyle ağırlıklı "satın alma" (küçük-hızlı, normal, iri-yavaş).
+      Yoğunluk korunuyor: harita başına 14.4 → 15.1 düşman. **Şekiller ve tipler yüzünden
+      eski seed'ler artık farklı harita veriyor**; README görselleri yeniden üretilmeli.
 - [x] Hazine odası garantisi — grafta düğüm olarak var. Classic'te 16 haritanın 6'sında
       hiç çıkmıyordu; MissionGraph modunda 500 seed'de hepsinde var.
 

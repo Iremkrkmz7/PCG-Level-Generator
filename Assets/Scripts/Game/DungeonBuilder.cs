@@ -194,12 +194,19 @@ public class DungeonBuilder : MonoBehaviour
                     if (npc != null)
                     {
                         npc.gameOverText = gameOverText;
-                        npc.detectionRange = _cfg.EnemyDetectionBase + s.Tier;  // derin odalardaki düşman daha uzağı görür
+                        EnemyType type = _cfg.EnemyTypes[s.TypeIndex];
+                        npc.detectionRange = _cfg.EnemyDetectionBase + s.Tier + type.DetectionBonus;  // derindeki düşman daha uzağı görür
+                        e.transform.localScale *= type.SizeScale;
 
                         // Hız prefab'dan değil config'ten: Inspector'dan ayarlanabilsin,
                         // prefab'ı yeniden üretmek gerekmesin.
                         var agent = e.GetComponent<NavMeshAgent>();
-                        if (agent != null) agent.speed = _cfg.EnemySpeed;
+                        if (agent != null)
+                        {
+                            agent.speed = _cfg.EnemySpeed * type.SpeedScale;
+                            // Ajan yarıçapı boyla büyür; temas menzili de aynı kadar büyümezse iri düşman dokunamaz
+                            npc.attackRange += agent.radius * (type.SizeScale - 1f);
+                        }
 
                         // Düşman kendi odasının bekçisi: spawn verisindeki RoomId zaten vardı,
                         // FSM'e kadar taşınmıyordu. Oyuncu odadan çıkınca düşman eve döner.

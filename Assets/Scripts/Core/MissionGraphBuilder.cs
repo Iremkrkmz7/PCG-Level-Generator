@@ -96,6 +96,9 @@ namespace PCG.Core
 
                 int to = rng.Range(0, spine.Count - 3);       // geriye bağlanacak düğüm
                 int from = rng.Range(to + 2, spine.Count);    // en az iki adım ileriden
+
+                // Start'tan Boss'a doğrudan kestirme bütün görevi atlatır; bir önceki odaya bağla
+                if (to == 0 && from == spine.Count - 1) from--;
                 g.AddEdge(spine[from], spine[to], EdgeKind.Shortcut);
             }
         }
@@ -120,6 +123,9 @@ namespace PCG.Core
                     bool mustTakeIt = (total - i) <= treasureLeft;
                     if (mustTakeIt || rng.Chance(0.5f)) { kind = NodeKind.Treasure; treasureLeft--; }
                 }
+
+                // Hazine Start'ın dibinde olmasın: ödül için biraz ilerlemek gereksin
+                if (kind == NodeKind.Treasure && anchor == spine[0]) anchor = spine[rng.Range(1, spine.Count - 1)];
 
                 int branch = g.AddNode(kind).Id;
                 g.AddEdge(anchor, branch);

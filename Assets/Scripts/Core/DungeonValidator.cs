@@ -53,6 +53,9 @@ namespace PCG.Core
                     if (r.Depth > d.BossRoom.Depth)
                         rep.Errors.Add("Boss'tan daha derin oda var: " + r.Id);
 
+            // Oda tipi kuralları (derinlik, yasak komşu): üreticiyle aynı tablo
+            RoomRules.Validate(d, cfg.RoomRules, rep);
+
             // 5) Kilit-anahtar zinciri harita üzerinde çözülebiliyor mu?
             // Grafın çözülebilir olması yetmiyor: A* koridorları yeniden kullandığı
             // için kapı, anahtara giden yolu da kesebiliyor. Bu kontrol olmadan
