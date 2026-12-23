@@ -103,21 +103,7 @@ public class LevelManager : MonoBehaviour
 
         // Her level'in seed'i run seed'inden türetilir => tüm koşu tekrarlanabilir
         ulong levelSeed = new Rng(RunSeed).Fork("level" + level).NextULong();
-        builder.Build(ConfigForLevel(level), levelSeed);
-    }
-
-    /// <summary>Zorluk eğrisi: level arttıkça daha çok oda, daha çok düşman, daha az döngü (daha az kaçış yolu).</summary>
-    GeneratorConfig ConfigForLevel(int level)
-    {
-        var c = JsonUtility.FromJson<GeneratorConfig>(JsonUtility.ToJson(baseConfig)); // kopya
-        c.MaxRooms += level * 2;
-        c.MinRooms += level;
-        c.Width += level * 8;
-        c.Height += level * 8;
-        c.EnemyBase += level * 0.3f;
-        c.EnemyPerDifficulty += level * 0.5f;
-        c.ExtraEdgeChance = Mathf.Max(0.05f, c.ExtraEdgeChance - level * 0.03f);
-        return c;
+        builder.Build(baseConfig.ForLevel(level), levelSeed);
     }
 
     public void CoinCollected() { CoinsCollected++; }

@@ -208,6 +208,38 @@ public static class PCGExport
         Debug.Log("[PCG] Graf+harita: " + d.Rooms.Count + " oda, seed " + d.Seed);
     }
 
+    // ---------- 4) Bot raporu: 4 seviye, seviye başına 250 harita ----------
+
+    [MenuItem("Tools/PCG/Bot Raporu (1000 harita)", false, 23)]
+    public static void ExportBotReport()
+    {
+        const int levels = 4, maps = 250;
+        var cfg = new GeneratorConfig { Mode = GenerationMode.MissionGraph };
+        var reports = new System.Collections.Generic.List<BotReport>();
+        bool cancelled = false;
+        try
+        {
+            for (int level = 0; level < levels && !cancelled; level++)
+            {
+                int done = level * maps;
+                reports.Add(BotReport.Run((level + 1).ToString(), cfg.ForLevel(level), new BotConfig(), maps, i =>
+                {
+                    cancelled = EditorUtility.DisplayCancelableProgressBar("Bot oynuyor",
+                        "Harita " + (done + i) + " / " + levels * maps, (done + i) / (float)(levels * maps));
+                    return !cancelled;
+                }));
+            }
+        }
+        finally { EditorUtility.ClearProgressBar(); }
+        if (cancelled) return;
+
+        Directory.CreateDirectory(OutDir);
+        string path = Path.Combine(OutDir, "bot-raporu.md");
+        File.WriteAllText(path, BotReport.ToMarkdown(reports));
+        Debug.Log("[PCG] Bot raporu: " + path + "\n" + BotReport.ToMarkdown(reports));
+        EditorUtility.RevealInFinder(path);
+    }
+
     /// <summary>Kapatılınca haritayı ikiye bölen ilk koridor hücresi; yoksa (-1,-1).</summary>
     static Cell FindCutCorridor(Dungeon d, int before)
     {

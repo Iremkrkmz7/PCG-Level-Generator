@@ -111,4 +111,30 @@ public class BotSimulatorTests
             CollectionAssert.AreEqual(a.Path, b.Path, "seed " + s);
         }
     }
+
+    /// <summary>Rapor her haritayı tam olarak bir sonuca yazmalı; bitirilemeyen harita olmamalı.</summary>
+    [TestCase(0)]
+    [TestCase(3)]
+    public void Report_AccountsForEveryMap_AndNoneIsUnfinishable(int level)
+    {
+        GeneratorConfig cfg = new GeneratorConfig { Mode = GenerationMode.MissionGraph }.ForLevel(level);
+        BotReport r = BotReport.Run("test", cfg, new BotConfig(), 80);
+        Assert.AreEqual(80, r.Maps);
+        Assert.AreEqual(r.Maps, r.Invalid + r.Finished + r.Caught + r.Unfinishable);
+        Assert.AreEqual(0, r.Invalid);
+        Assert.AreEqual(0, r.Unfinishable);
+        Assert.Greater(r.MedianSeconds, 0f);
+        Assert.GreaterOrEqual(r.SlowSeconds, r.MedianSeconds);
+    }
+
+    [Test]
+    public void ForLevel_GetsHarder_WithoutTouchingTheBaseConfig()
+    {
+        var cfg = new GeneratorConfig();
+        GeneratorConfig hard = cfg.ForLevel(3);
+        Assert.AreEqual(cfg.MaxRooms + 6, hard.MaxRooms);
+        Assert.Greater(hard.EnemyPerDifficulty, cfg.EnemyPerDifficulty);
+        Assert.Less(hard.ExtraEdgeChance, cfg.ExtraEdgeChance);
+        Assert.AreEqual(new GeneratorConfig().MaxRooms, cfg.MaxRooms);
+    }
 }

@@ -166,6 +166,23 @@ namespace PCG.Core
         // en büyük görüş menzilinden (EnemyDetectionBase + 4) BÜYÜK olmalı, yoksa oyuncu
         // doğduğu anda görülür ve kaçamadan ölür. 12 → 8.49 birim > 8.
         public int MinEnemyDistanceFromStart = 12;
+
+        /// <summary>
+        /// Zorluk eğrisi: seviye arttıkça daha çok oda, daha çok düşman, daha az döngü
+        /// (daha az kaçış yolu). Oyun da bot raporu da bunu kullanır; ayarın kendisi değişmez.
+        /// </summary>
+        public GeneratorConfig ForLevel(int level)
+        {
+            var c = (GeneratorConfig)MemberwiseClone();
+            c.MaxRooms += level * 2;
+            c.MinRooms += level;
+            c.Width += level * 8;
+            c.Height += level * 8;
+            c.EnemyBase += level * 0.3f;
+            c.EnemyPerDifficulty += level * 0.5f;
+            c.ExtraEdgeChance = System.Math.Max(0.05f, c.ExtraEdgeChance - level * 0.03f);
+            return c;
+        }
     }
 
     /// <summary>Bir odanın görselleştirme için gereken anlık hali (tip sonradan değişiyor).</summary>
