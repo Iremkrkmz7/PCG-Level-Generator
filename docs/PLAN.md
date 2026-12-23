@@ -120,9 +120,10 @@ Aşama 5.4'te README baştan yazılacak (Türkçe + İngilizce, v1 → v2 hikây
 - [x] 3.1 `BotSimulator`: haritayı ızgara üzerinde Core'da oynar (anahtar → kapı → çıkış), düşmanlar NPC.cs kurallarıyla.
 - [x] Botun bulduğu hata: 500 haritanın 406'sında anahtar gereksizdi. Kapılar artık minimum kesitle konuyor (`DoorPlacer`), doğrulayıcı gereksiz anahtarı reddediyor.
 - [x] 3.2 `BotReport`: 4000 haritalık tablo (`docs/BOT-RAPORU.md`), Unity'de Tools → PCG → Bot Raporu. Bulgu: seviyeler uzuyor ama zorlaşmıyor.
-- [ ] `BotPlayer`: NavMesh ile anahtar → kapı → çıkış planı; düşman algı alanından kaçınma.
-- [ ] Headless/hızlandırılmış simülasyon (Time.timeScale yüksek, ya da grid üzerinde soyut simülasyon Core'da).
-- [ ] Oynanış metrikleri: bitirildi mi, süre, yakalanma riski (düşman menziline giriş sayısı), keşif oranı.
+- [x] 3.3 `BotPlayer`: B tuşuyla botu oyunda oynatır; karar kodu simülasyonla ortak (`BotBrain`).
+- [x] Aynı seed Unity (Mono) içinde ve dışında farklı harita veriyordu (400 haritanın 87'si); düzeltildi, `CrossPlatformTests` koruyor.
+- [x] Headless/hızlandırılmış simülasyon (Time.timeScale yüksek, ya da grid üzerinde soyut simülasyon Core'da).
+- [x] Oynanış metrikleri: bitirildi mi, süre, yakalanma riski (düşman menziline giriş sayısı), keşif oranı.
 - [ ] "Ölçülen zorluk" vs "hedef zorluk" karşılaştırması.
 
 **Portföy:** botun zindanı çözdüğü GIF, 1000 harita bitirilebilirlik tablosu.

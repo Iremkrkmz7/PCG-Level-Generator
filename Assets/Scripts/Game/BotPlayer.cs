@@ -1,0 +1,206 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using PCG.Core;
+using UnityEngine;
+using UnityEngine.AI;
+
+/// <summary>
+/// Oyuncuyu bota devreder (varsayılan tuş B): anahtarı alır, kapıdan geçer, çıkışa gider.
+/// Kararı simülasyondaki botla aynı kod verir (BotBrain); burada yalnızca NavMeshAgent sürülür.
+///
+/// Sahneye elle eklemek gerekmez, oyun başlayınca oyuncuya kendisi eklenir.
+/// </summary>
+public class BotPlayer : MonoBehaviour
+{
+    public KeyCode toggleKey = KeyCode.B;
+    public BotConfig config = new BotConfig();
+    [Tooltip("Yolun kaç hücre ilerisi hedeflensin (küçükse dur-kalk yapar)")]
+    public int lookAhead = 2;
+    [Tooltip("En geç bu kadar saniyede bir yolu yeniden düşünür")]
+    public float replanInterval = 0.3f;
+
+    public bool Playing { get; private set; }
+
+    private readonly List<Cell> route = new List<Cell>();
+    private readonly List<Threat> threats = new List<Threat>();
+    private NavMeshAgent agent;
+    private Player manual;
+    private Dungeon dungeon;
+    private BotBrain brain;
+    private NPC[] enemies;
+    private Cell at, target;
+    private int stepsSincePlan;
+    private float nextPlan;
+    private string measuring;          // ölçüm sürerken ekranda görünen ilerleme
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void AttachToPlayer()
+    {
+        LevelManager lm = LevelManager.Instance;
+        if (lm == null || lm.builder == null || lm.builder.player == null) return;
+        if (lm.builder.player.GetComponent<BotPlayer>() == null) lm.builder.player.gameObject.AddComponent<BotPlayer>();
+    }
+
+    void Awake()
+    {
+        agent = GetComponent<NavMeshAgent>();
+        manual = GetComponent<Player>();
+    }
+
+    /// <summary>Kontrolü bota verir ya da geri alır.</summary>
+    public void SetPlaying(bool on)
+    {
+        Playing = on;
+        if (manual != null) manual.enabled = !on;      // bot oynarken tıklama yolu bozmasın
+        dungeon = null;                                // haritayı baştan oku
+        if (!on && agent.isOnNavMesh) agent.ResetPath();
+    }
+
+    void Update()
+    {
+        if (Input.GetKeyDown(toggleKey)) SetPlaying(!Playing);
+        LevelManager lm = LevelManager.Instance;
+        if (!Playing || Time.timeScale == 0f || lm.builder.Current == null || !agent.isOnNavMesh) return;
+
+        if (lm.builder.Current != dungeon) ReadDungeon(lm.builder.Current);
+
+        foreach (SpawnPoint s in dungeon.Spawns)
+            if (s.Kind == SpawnKind.Key && lm.HasKey(s.KeyId) && brain.TakeKey(s.KeyId)) nextPlan = 0f;
+
+        Cell now = CellAt(transform.position);
+        if (dungeon.IsWalkable(now.X, now.Y) && !Same(now, at)) { at = now; stepsSincePlan++; }
+
+        // Simülasyonla aynı sıklık: üç hücrede bir. Süre sınırı, duvara takılırsa kurtarır.
+        if (Time.time < nextPlan && stepsSincePlan < 3) { Follow(); return; }
+        nextPlan = Time.time + replanInterval;
+        stepsSincePlan = 0;
+        brain.Plan(at, ReadThreats(), route);
+        target = new Cell(-1, -1);
+        Follow();
+    }
+
+    void ReadDungeon(Dungeon d)
+    {
+        dungeon = d;
+        brain = new BotBrain(d, config.DangerCost);
+        enemies = FindObjectsByType<NPC>(FindObjectsSortMode.None);
+        at = d.StartRoom.Center;
+        nextPlan = 0f;
+    }
+
+    /// <summary>Yolun biraz ilerisine yürür; yol yoksa bulunduğu hücrenin ortasına (anahtarın üstü).</summary>
+    void Follow()
+    {
+        for (int i = route.Count - 1; i >= 0; i--)
+            if (Same(route[i], at)) { route.RemoveRange(0, i + 1); break; }
+
+        Cell next = route.Count == 0 ? at : route[Mathf.Min(lookAhead, route.Count - 1)];
+        if (Same(next, target)) return;
+        target = next;
+        agent.SetDestination(LevelManager.Instance.builder.CellToWorld(next.X, next.Y, 0f));
+    }
+
+    List<Threat> ReadThreats()
+    {
+        threats.Clear();
+        float size = LevelManager.Instance.builder.cellSize;
+        foreach (NPC e in enemies)
+        {
+            if (e == null) continue;
+            Vector2 p = ToGrid(e.transform.position.x, e.transform.position.z);
+            Vector2 min = ToGrid(e.guardMin.x, e.guardMin.y), max = ToGrid(e.guardMax.x, e.guardMax.y);
+            threats.Add(new Threat
+            {
+                X = p.x, Y = p.y, Sight = e.detectionRange / size,
+                MinX = min.x, MinY = min.y, MaxX = max.x, MaxY = max.y,
+            });
+        }
+        return threats;
+    }
+
+    static Vector2 ToGrid(float x, float z)
+    {
+        DungeonBuilder b = LevelManager.Instance.builder;
+        return new Vector2(x - b.transform.position.x, z - b.transform.position.z) / b.cellSize;
+    }
+
+    static Cell CellAt(Vector3 world)
+    {
+        Vector2 g = ToGrid(world.x, world.z);
+        return new Cell(Mathf.RoundToInt(g.x), Mathf.RoundToInt(g.y));
+    }
+
+    static bool Same(Cell a, Cell b) { return a.X == b.X && a.Y == b.Y; }
+
+    void OnGUI()
+    {
+        if (!Playing && measuring == null) return;
+        string text = measuring ?? "BOT OYNUYOR (" + toggleKey + ": bırak)";
+        GUI.Box(new Rect(Screen.width * 0.5f - 220f, 8f, 440f, 26f), text);
+    }
+
+    // ---------- Simülasyonla karşılaştırma ----------
+
+    /// <summary>
+    /// Aynı haritaları hem oyunda hem BotSimulator'da oynatır, sonucu Markdown tablo olarak verir.
+    /// 1..maps arası run seed'lerinin yalnızca İLK seviyesi; oyun speed kat hızlanır.
+    /// report her haritadan sonra çağrılır (tablo, bitti mi): yarıda kesilirse eldeki kalsın.
+    /// </summary>
+    public IEnumerator CompareWithSimulation(int maps, float speed, System.Action<string, bool> report)
+    {
+        LevelManager lm = LevelManager.Instance;
+        GeneratorConfig cfg = lm.baseConfig.ForLevel(0);
+        var rows = new StringBuilder("| Seed | Oyunda | Simülasyonda | Süre: oyun / sim | Görülme: oyun / sim |\n|---|---|---|---|---|\n");
+        int same = 0, gameWins = 0, simWins = 0, bothWon = 0;
+        float ratio = 0f;
+
+        for (int i = 1; i <= maps; i++)
+        {
+            measuring = "ÖLÇÜM: harita " + i + " / " + maps + " (hepsi 1. seviye)";
+            lm.ApplySeed(i.ToString());
+            Time.timeScale = speed;
+            SetPlaying(true);
+            Dungeon d = lm.builder.Current;
+            BotResult sim = BotSimulator.Play(d, cfg, config);
+
+            NPC[] watched = FindObjectsByType<NPC>(FindObjectsSortMode.None);
+            var chasing = new bool[watched.Length];
+            float seconds = 0f;
+            int seen = 0;
+            while (lm.builder.Current == d && Time.timeScale > 0f && seconds < config.MaxSeconds)
+            {
+                yield return null;
+                seconds += Time.deltaTime;
+                for (int e = 0; e < watched.Length; e++)
+                {
+                    bool now = watched[e] != null && watched[e].currentState == NPCState.Chase;
+                    if (now && !chasing[e]) seen++;
+                    chasing[e] = now;
+                }
+            }
+
+            BotOutcome game = lm.builder.Current != d ? BotOutcome.Finished
+                            : Time.timeScale == 0f ? BotOutcome.Caught : BotOutcome.TimedOut;
+            if (game == sim.Outcome) same++;
+            if (game == BotOutcome.Finished) gameWins++;
+            if (sim.Outcome == BotOutcome.Finished) simWins++;
+            if (game == BotOutcome.Finished && sim.Outcome == BotOutcome.Finished) { bothWon++; ratio += seconds / sim.Seconds; }
+            rows.AppendFormat(CultureInfo.InvariantCulture, "| {0} | {1} | {2} | {3:F1} / {4:F1} sn | {5} / {6} |\n",
+                i, Name(game), Name(sim.Outcome), seconds, sim.Seconds, seen, sim.TimesSeen);
+
+            string head = string.Format(CultureInfo.InvariantCulture,
+                "Aynı sonuç: {0}/{1}. Bitirme: oyunda {2}, simülasyonda {3}. İkisinde de biten haritalarda oyun süresi simülasyonun {4:F2} katı.\n\n",
+                same, i, gameWins, simWins, bothWon == 0 ? 0f : ratio / bothWon);
+            report(head + rows, i == maps);
+        }
+        measuring = null;
+        SetPlaying(false);
+    }
+
+    static string Name(BotOutcome o)
+    {
+        return o == BotOutcome.Finished ? "bitirdi" : o == BotOutcome.Caught ? "yakalandı" : o == BotOutcome.Stuck ? "takıldı" : "süre doldu";
+    }
+}

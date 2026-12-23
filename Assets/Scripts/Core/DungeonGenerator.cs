@@ -490,7 +490,7 @@ namespace PCG.Core
 
             // Kural: Treasure odaları Start/Boss olmayan çıkmaz uçlar; derin olan önce
             var candidates = d.Rooms.FindAll(r => r.Type == RoomType.Normal && r.Neighbors.Count == 1);
-            candidates.Sort((a, b) => b.Depth.CompareTo(a.Depth));
+            candidates.Sort((a, b) => b.Depth != a.Depth ? b.Depth.CompareTo(a.Depth) : a.Id.CompareTo(b.Id));
             foreach (var r in candidates)
                 if (RoomRules.Allows(d, r, RoomType.Treasure, _cfg.RoomRules)) r.Type = RoomType.Treasure;
         }
@@ -510,13 +510,16 @@ namespace PCG.Core
         }
 
         // ---------- 6) Popülasyon ----------
+        // Buradaki (float) dönüşümleri gereksiz görünür ama şart: Unity'nin Mono'su float
+        // ara sonucu double tutuyor, .NET tutmuyor. Dönüşümsüz yazınca aynı seed'in
+        // 400 haritasından 87'si Unity içinde ve dışında farklı çıkıyordu.
         private void Populate(Dungeon d, Rng rng)
         {
             var start = d.StartRoom.Center;
             foreach (var r in d.Rooms)
             {
                 var taken = new HashSet<long>();
-                int tier = 1 + (int)(r.Difficulty * 3f);   // 1..4
+                int tier = 1 + (int)(float)(r.Difficulty * 3f);   // 1..4
 
                 if (r.Type == RoomType.Boss)
                 {
@@ -533,13 +536,13 @@ namespace PCG.Core
 
                 if (r.Type == RoomType.Start) continue;   // Kural: başlangıç odası güvenli
 
-                float density = _cfg.EnemyBase + r.Difficulty * _cfg.EnemyPerDifficulty;
+                float density = (float)(_cfg.EnemyBase + (float)(r.Difficulty * _cfg.EnemyPerDifficulty));
 
                 // Oda ne kadar küçükse o kadar az düşman: kaçacak yer kalsın
                 int cap = _cfg.CellsPerEnemy > 0 ? InteriorFloor(r) / _cfg.CellsPerEnemy : int.MaxValue;
 
                 // Oda bütçesiyle düşman "satın alınır": pahalı gelen odada sayı azalır
-                int money = (int)System.Math.Round(density * _cfg.EnemyBudgetScale);
+                int money = (int)System.Math.Round((float)(density * _cfg.EnemyBudgetScale));
                 for (int i = 0; i < cap && money > 0; i++)
                 {
                     Cell c;
@@ -560,16 +563,16 @@ namespace PCG.Core
         private int PickEnemy(int money, int depth, int distanceToStart, Rng rng)
         {
             float total = 0f;
-            foreach (var t in _cfg.EnemyTypes) if (CanBuy(t, money, depth, distanceToStart)) total += t.Weight;
+            foreach (var t in _cfg.EnemyTypes) if (CanBuy(t, money, depth, distanceToStart)) total = (float)(total + t.Weight);
             if (total <= 0f) return -1;
 
-            float roll = rng.Value() * total;
+            float roll = (float)(rng.Value() * total);
             int last = -1;
             for (int i = 0; i < _cfg.EnemyTypes.Count; i++)
             {
                 if (!CanBuy(_cfg.EnemyTypes[i], money, depth, distanceToStart)) continue;
                 last = i;
-                roll -= _cfg.EnemyTypes[i].Weight;
+                roll = (float)(roll - _cfg.EnemyTypes[i].Weight);
                 if (roll < 0f) break;
             }
             return last;
@@ -578,7 +581,7 @@ namespace PCG.Core
         private bool CanBuy(EnemyType t, int money, int depth, int distanceToStart)
         {
             // Daha uzağı gören tip Start'tan o kadar daha uzakta doğar (Manhattan = Öklid * √2, en kötü durum)
-            int minDistance = _cfg.MinEnemyDistanceFromStart + (int)System.Math.Ceiling(t.DetectionBonus * 1.4143f);
+            int minDistance = _cfg.MinEnemyDistanceFromStart + (int)System.Math.Ceiling((float)(t.DetectionBonus * 1.4143f));
             return t.Weight > 0f && t.Cost <= money && depth >= t.MinDepth && distanceToStart >= minDistance;
         }
 

@@ -44,15 +44,12 @@ namespace PCG.Core
             int usableH = d.Height - margin * 2;
             if (usableW <= 0 || usableH <= 0) return false;
 
-            float colStep = maxDepth > 0 ? (float)usableW / maxDepth : 0f;
-            float rowStep = maxRow > 0 ? (float)usableH / maxRow : 0f;
-
             for (int i = 0; i < n; i++)
             {
-                int tx = margin + (int)(depth[i] * colStep);
+                int tx = margin + (maxDepth > 0 ? depth[i] * usableW / maxDepth : 0);
                 int ty = perDepth[depth[i]] == 1
                        ? d.Height / 2
-                       : margin + (int)(rowOf[i] * rowStep);
+                       : margin + rowOf[i] * usableH / maxRow;
 
                 int w = rng.Range(cfg.MinRoomSize, cfg.MaxRoomSize + 1);
                 int h = rng.Range(cfg.MinRoomSize, cfg.MaxRoomSize + 1);

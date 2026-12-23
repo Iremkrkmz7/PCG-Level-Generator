@@ -40,7 +40,7 @@ namespace PCG.Core
         }
 
         /// <summary>[0, 1) aralığında float.</summary>
-        public float Value() { return (NextULong() >> 40) / (float)(1UL << 24); }
+        public float Value() { return (float)((NextULong() >> 40) / (double)(1UL << 24)); }
 
         public bool Chance(float p) { return Value() < p; }
 

@@ -178,9 +178,9 @@ namespace PCG.Core
             c.MinRooms += level;
             c.Width += level * 8;
             c.Height += level * 8;
-            c.EnemyBase += level * 0.3f;
-            c.EnemyPerDifficulty += level * 0.5f;
-            c.ExtraEdgeChance = System.Math.Max(0.05f, c.ExtraEdgeChance - level * 0.03f);
+            c.EnemyBase = (float)(c.EnemyBase + (float)(level * 0.3f));
+            c.EnemyPerDifficulty = (float)(c.EnemyPerDifficulty + (float)(level * 0.5f));
+            c.ExtraEdgeChance = System.Math.Max(0.05f, (float)(c.ExtraEdgeChance - (float)(level * 0.03f)));
             return c;
         }
     }
