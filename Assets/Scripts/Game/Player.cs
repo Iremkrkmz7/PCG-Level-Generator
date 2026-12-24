@@ -12,7 +12,11 @@ public class Player : MonoBehaviour
     }
     void Update()
     {
-      if(Input.GetMouseButtonDown(0))
+      // Panele tıklamak karakteri yürütmesin: kaydırıcı çekilirken arkadaki zemine gidiyordu
+      var ui = UnityEngine.EventSystems.EventSystem.current;
+      bool onPanel = ui != null && ui.IsPointerOverGameObject();
+
+      if(Input.GetMouseButtonDown(0) && !onPanel)
       {
         Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
         RaycastHit hit;

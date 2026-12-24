@@ -14,6 +14,7 @@ using UnityEngine.UI;
 ///
 /// Üretim mantığına dokunmaz: yalnızca LevelManager'ın açık API'sini çağırır.
 /// </summary>
+[DisallowMultipleComponent]
 public class DungeonDebugUI : MonoBehaviour
 {
     [Tooltip("Paneli açıp kapatan tuş")]
@@ -44,7 +45,7 @@ public class DungeonDebugUI : MonoBehaviour
     private Texture2D mapTexture;
     private int stepIndex;
     private int shownStep = -1;
-    private ulong shownSeed;
+    private Dungeon shownMap;          // seed değil harita: aynı seed farklı ayarla yeniden üretilebiliyor
     private bool showRegions;
     private int viewMode;              // 0 harita, 1 graf, 2 ikisi birden
     private MissionGraph mission;
@@ -55,6 +56,7 @@ public class DungeonDebugUI : MonoBehaviour
     private bool playing;
     private float playTimer;
     private InputField seedField;
+    private Slider difficulty, rooms, loops, linearity;
     private Text headerText, metricsText, validationText;
 
     private static readonly Color Ok = new Color(0.45f, 0.95f, 0.5f);
@@ -63,6 +65,9 @@ public class DungeonDebugUI : MonoBehaviour
 
     void Start()
     {
+        // Sahnede bu bileşen iki kez ekliydi; paneller üst üste biniyordu. Yalnızca ilki çalışsın
+        if (GetComponent<DungeonDebugUI>() != this) { enabled = false; Destroy(this); return; }
+
         EnsureEventSystem();
         Build();
         panel.SetActive(visibleOnStart);
@@ -117,7 +122,7 @@ public class DungeonDebugUI : MonoBehaviour
         }
 
         // Yeni harita üretilince baştan başla
-        if (d.Seed != shownSeed) { shownSeed = d.Seed; stepIndex = 0; shownStep = -1; }
+        if (d != shownMap) { shownMap = d; mission = MissionOf(d); stepIndex = 0; shownStep = -1; }
 
         int count = d.Steps.Count;
         stepIndex = ((stepIndex % count) + count) % count;      // iki yönde de dönsün
@@ -137,8 +142,7 @@ public class DungeonDebugUI : MonoBehaviour
             // Yan yana karsilastirma: graf ustte, harita altta. Oda numaralari
             // acik, boylece hangi dugumun hangi oda oldugu gorunuyor.
             Texture2D g = MissionGraphTexture.Render(
-                mission ?? (mission = MissionGraphBuilder.Build(new MissionConfig(), new Rng(d.Seed).Fork("mission"))),
-                380, 186, PlayerRoom(lm));
+                mission, 380, 186, PlayerRoom(lm));
             Texture2D m = DungeonMapTexture.Render(step, d.Width, d.Height, 186,
                                                    regions, -1, false, true, true);
             mapTexture = StackVertical(g, m, 380, 380);
@@ -155,20 +159,15 @@ public class DungeonDebugUI : MonoBehaviour
     }
 
     /// <summary>
-    /// Görev grafı görünümü (Aşama 2.1). Graf henüz haritaya yerleştirilmiyor;
-    /// run seed'den üretilip olduğu gibi çiziliyor. Yerleştirme Aşama 2.2.
+    /// Görev grafı görünümü: oynanan haritanın kendi grafı.
     /// </summary>
     void RefreshMissionGraph()
     {
         LevelManager lm = Level;
-        if (lm == null) { stepLabel.text = "LevelManager yok"; return; }
+        Dungeon d = (lm != null && lm.builder != null) ? lm.builder.Current : null;
+        if (d == null) { stepLabel.text = "LevelManager yok"; return; }
 
-        if (mission == null || lm.RunSeed != shownSeed)
-        {
-            shownSeed = lm.RunSeed;
-            mission = MissionGraphBuilder.Build(new MissionConfig(), new Rng(lm.RunSeed).Fork("mission"));
-            shownStep = -1;
-        }
+        if (d != shownMap) { shownMap = d; mission = MissionOf(d); stepIndex = 0; shownStep = -1; }
 
         int room = PlayerRoom(lm);
         if (room != shownRoom) { shownRoom = room; shownStep = -1; }
@@ -186,6 +185,12 @@ public class DungeonDebugUI : MonoBehaviour
                        + "   cozulebilir " + (mission.IsSolvable() ? "EVET" : "HAYIR");
     }
 
+
+    /// <summary>Haritanın grafı. Classic haritada graf yok; orada aynı seed'den örnek bir graf çizilir.</summary>
+    static MissionGraph MissionOf(Dungeon d)
+    {
+        return d.Mission ?? MissionGraphBuilder.Build(new MissionConfig(), new Rng(d.Seed).Fork("mission"));
+    }
 
     /// <summary>İki dokuyu üst üste birleştirir (graf üstte, harita altta).</summary>
     static Texture2D StackVertical(Texture2D top, Texture2D bottom, int w, int h)
@@ -238,18 +243,6 @@ public class DungeonDebugUI : MonoBehaviour
         if (lm == null || lm.builder == null || lm.builder.player == null)
         {
             playerDot.gameObject.SetActive(false);
-
-        // Renk aciklamasi: harita tek basina okunabilsin
-        GameObject leg = new GameObject("Legend", typeof(RawImage));
-        leg.transform.SetParent(mapPanel.transform, false);
-        RectTransform lrt = leg.GetComponent<RectTransform>();
-        lrt.anchorMin = lrt.anchorMax = new Vector2(0f, 1f);
-        lrt.pivot = new Vector2(0f, 1f);
-        lrt.anchoredPosition = new Vector2(12f, -424f);
-        lrt.sizeDelta = new Vector2(380f, 66f);
-        legendImage = leg.GetComponent<RawImage>();
-        legendTexture = DungeonMapTexture.RenderLegend(380, 66);
-        legendImage.texture = legendTexture;
             return;
         }
 
@@ -283,7 +276,9 @@ public class DungeonDebugUI : MonoBehaviour
         if (lm == null || lm.builder == null) { headerText.text = "LevelManager yok"; return; }
 
         Dungeon d = lm.builder.Current;
-        headerText.text = "Level " + (lm.CurrentLevel + 1) + " / " + lm.levelCount +
+        string where = lm.Custom != null ? "Kendi ayarın: harita " + (lm.CurrentLevel + 1)
+                                         : "Level " + (lm.CurrentLevel + 1) + " / " + lm.levelCount;
+        headerText.text = where +
                           "\nRun seed: " + lm.RunSeed +
                           "\nToplanan ödül: " + lm.CoinsCollected +
                           "   anahtar: " + lm.KeysCollected;
@@ -322,7 +317,7 @@ public class DungeonDebugUI : MonoBehaviour
     {
         Canvas canvas = MakeCanvas();
 
-        panel = MakeBox(canvas.transform, new Vector2(16f, -16f), new Vector2(380f, 470f),
+        panel = MakeBox(canvas.transform, new Vector2(16f, -16f), new Vector2(380f, 664f),
                         new Color(0.06f, 0.07f, 0.10f, 0.97f));
 
         float y = -12f;
@@ -333,6 +328,17 @@ public class DungeonDebugUI : MonoBehaviour
         seedField = AddInput(panel.transform, ref y);
         y = AddButton(panel.transform, y, "Kutudaki seed'i uygula  (1. level'dan)", OnApplySeed);
         y = AddButton(panel.transform, y, "Rastgele seed  (kutuyu yok sayar)", OnRandomSeed);
+
+        var t = new GenerationTarget();
+        y -= 6f;
+        y = AddTitle(panel.transform, y, "Kendi haritanı ayarla");
+        difficulty = AddSlider(panel.transform, ref y, "Zorluk", 0f, 100f, t.Difficulty * 100f, "%");
+        rooms = AddSlider(panel.transform, ref y, "Oda sayısı", GenerationTarget.MinRooms, GenerationTarget.MaxRooms, t.Rooms, "");
+        loops = AddSlider(panel.transform, ref y, "Kestirme (en çok)", 0f, GenerationTarget.MaxLoops, t.Loops, "");
+        linearity = AddSlider(panel.transform, ref y, "Düz ilerleme", 0f, 100f, t.Linearity * 100f, "%");
+        AddSmallButton(panel.transform, 12f, y, 174f, "Aynı haritaya uygula", delegate { OnBuildCustom(false); });
+        AddSmallButton(panel.transform, 194f, y, 174f, "Yeni harita üret", delegate { OnBuildCustom(true); });
+        y -= 34f;
 
         y -= 6f;
         metricsText = AddLabel(panel.transform, ref y, 215f, Dim);
@@ -371,6 +377,18 @@ public class DungeonDebugUI : MonoBehaviour
         playerDot.sizeDelta = new Vector2(9f, 9f);
         playerDot.gameObject.SetActive(false);
 
+        // Renk aciklamasi: harita tek basina okunabilsin
+        GameObject leg = new GameObject("Legend", typeof(RawImage));
+        leg.transform.SetParent(mapPanel.transform, false);
+        RectTransform lrt = leg.GetComponent<RectTransform>();
+        lrt.anchorMin = lrt.anchorMax = new Vector2(0f, 1f);
+        lrt.pivot = new Vector2(0f, 1f);
+        lrt.anchoredPosition = new Vector2(12f, -424f);
+        lrt.sizeDelta = new Vector2(380f, 66f);
+        legendImage = leg.GetComponent<RawImage>();
+        legendTexture = DungeonMapTexture.RenderLegend(380, 66);
+        legendImage.texture = legendTexture;
+
         float y = -500f;
         AddSmallButton(mapPanel.transform, 12f, y, 92f, "< Geri", delegate { Step(-1); });
         AddSmallButton(mapPanel.transform, 110f, y, 184f, "Oynat / Duraklat", delegate { playing = !playing; });
@@ -390,6 +408,18 @@ public class DungeonDebugUI : MonoBehaviour
     void OnApplySeed()
     {
         if (Level != null) Level.ApplySeed(seedField.text);
+    }
+
+    void OnBuildCustom(bool newMap)
+    {
+        if (Level == null) return;
+        Level.BuildCustom(new GenerationTarget
+        {
+            Difficulty = difficulty.value / 100f,
+            Rooms = (int)rooms.value,
+            Loops = (int)loops.value,
+            Linearity = linearity.value / 100f,
+        }, newMap);
     }
 
     void OnRandomSeed()
@@ -543,6 +573,64 @@ public class DungeonDebugUI : MonoBehaviour
 
         y -= 36f;
         return input;
+    }
+
+    /// <summary>Solda ad ve değer, sağda tam sayı adımlı kaydırıcı.</summary>
+    static Slider AddSlider(Transform parent, ref float y, string label, float min, float max, float value, string prefix)
+    {
+        Text name = MakeText(parent, y, 22f, 15, Dim, "");
+        name.GetComponent<RectTransform>().sizeDelta = new Vector2(170f, 22f);
+
+        // Saydam zemin: ince çizginin üstüne altına tıklamak da kaydırıcıyı tutsun
+        GameObject box = MakeBox(parent, new Vector2(188f, y), new Vector2(180f, 22f), Color.clear);
+        box.name = label;
+        Bar(box.transform, "Track", 0f, 1f, 6f, new Color(1f, 1f, 1f, 0.18f));
+
+        // Slider dolgunun ve tutamağın dikey sınırlarını ebeveyne eşitliyor: kalınlığı ebeveyn belirler
+        RectTransform fillArea = Bar(box.transform, "FillArea", 0f, 1f, 6f, Color.clear);
+        RectTransform fill = Bar(fillArea, "Fill", 0f, 1f, 0f, new Color(0.36f, 0.62f, 0.92f, 1f));
+
+        // Tutamağın ortası uçlara tam gelsin ama kutudan taşmasın
+        RectTransform area = new GameObject("HandleArea", typeof(RectTransform)).GetComponent<RectTransform>();
+        area.SetParent(box.transform, false);
+        area.anchorMin = Vector2.zero;
+        area.anchorMax = Vector2.one;
+        area.offsetMin = new Vector2(6f, 2f);
+        area.offsetMax = new Vector2(-6f, -2f);
+        RectTransform handle = Bar(area, "Handle", 0f, 0f, 18f, Color.white);
+        handle.sizeDelta = new Vector2(12f, 0f);
+
+        Slider s = box.AddComponent<MouseSlider>();
+        s.fillRect = fill;
+        s.handleRect = handle;
+        s.targetGraphic = handle.GetComponent<Image>();
+        s.wholeNumbers = true;
+        s.minValue = min;
+        s.maxValue = max;
+        s.onValueChanged.AddListener(delegate(float v) { name.text = label + ": " + prefix + (int)v; });
+        s.SetValueWithoutNotify(value);
+        name.text = label + ": " + prefix + (int)value;
+
+        y -= 26f;
+        return s;
+    }
+
+    static RectTransform Bar(Transform parent, string name, float fromX, float toX, float height, Color color)
+    {
+        GameObject go = new GameObject(name, typeof(Image));
+        go.transform.SetParent(parent, false);
+        go.GetComponent<Image>().color = color;
+        RectTransform rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = new Vector2(fromX, 0.5f);
+        rt.anchorMax = new Vector2(toX, 0.5f);
+        rt.sizeDelta = new Vector2(0f, height);
+        return rt;
+    }
+
+    /// <summary>Yalnızca fareyle oynar; ok tuşları seçili kalan kaydırıcıyı değiştirmesin.</summary>
+    class MouseSlider : Slider
+    {
+        public override void OnMove(AxisEventData e) { }
     }
 
     float AddButton(Transform parent, float y, string label, UnityEngine.Events.UnityAction onClick)

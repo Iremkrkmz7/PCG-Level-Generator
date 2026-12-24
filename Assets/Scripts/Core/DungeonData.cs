@@ -197,6 +197,43 @@ namespace PCG.Core
             return c;
         }
 
+        // Kaydırıcıdaki zorluğun uçları (0 ve 1). Hız asıl belirleyici, bütçe görünen farkı veriyor.
+        public float EasySpeedScale = 0.7f, HardSpeedScale = 1.2f;
+        public float EasyEnemyScale = 0.6f, HardEnemyScale = 1.8f;
+        public int CellsPerExtraRoom = 3;       // 10 odadan sonra her oda haritayı bu kadar büyütür
+
+        /// <summary>
+        /// Kaydırıcıdaki isteği üretim ayarına çevirir; ayarın kendisi değişmez. Hep görev grafı
+        /// modunu kullanır: oda sayısını orada graf belirler, istenen sayı birebir tutar.
+        /// </summary>
+        public GeneratorConfig ForTarget(GenerationTarget t)
+        {
+            var c = (GeneratorConfig)MemberwiseClone();
+            c.Mode = GenerationMode.MissionGraph;
+
+            int rooms = System.Math.Max(GenerationTarget.MinRooms, System.Math.Min(GenerationTarget.MaxRooms, t.Rooms));
+            int free = rooms - 2;                                   // 1 anahtar + 1 hazine odası sabit
+            float linear = System.Math.Max(0f, System.Math.Min(1f, t.Linearity));
+            int spine = 4 + (int)System.Math.Round((float)((free - 4) * linear));
+            c.Mission = new MissionConfig
+            {
+                MinCriticalPath = spine, MaxCriticalPath = spine,
+                LockKeyPairs = 1, TreasureCount = 1,
+                SideBranches = free - spine,
+                Cycles = System.Math.Max(0, System.Math.Min(GenerationTarget.MaxLoops, t.Loops)),
+            };
+            c.MinRooms = c.MaxRooms = rooms;
+
+            int extra = System.Math.Max(0, rooms - 10) * CellsPerExtraRoom;
+            c.Width += extra;
+            c.Height += extra;
+
+            float hard = System.Math.Max(0f, System.Math.Min(1f, t.Difficulty));
+            c.EnemySpeed = (float)(EnemySpeed * (float)(EasySpeedScale + (float)((HardSpeedScale - EasySpeedScale) * hard)));
+            c.EnemyPerDifficulty = (float)(EnemyPerDifficulty * (float)(EasyEnemyScale + (float)((HardEnemyScale - EasyEnemyScale) * hard)));
+            return c;
+        }
+
         /// <summary>Bu seviyede botun yakalanması istenen oran; liste boşsa -1.</summary>
         public float TargetCaught(int level) { return AtLevel(LevelTargetCaught, level, -1f); }
 

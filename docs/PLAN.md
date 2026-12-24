@@ -129,7 +129,7 @@ Aşama 5.4'te README baştan yazılacak (Türkçe + İngilizce, v1 → v2 hikây
 **Portföy:** botun zindanı çözdüğü GIF, 1000 harita bitirilebilirlik tablosu.
 
 ## Aşama 4 — Hedefe göre üretim
-- [ ] UI slider'ları: zorluk, linearity, döngü sayısı, oda sayısı.
+- [x] 4.1 UI slider'ları: zorluk, linearity, döngü sayısı, oda sayısı (`GenerationTarget`, `GeneratorConfig.ForTarget`). Oda sayısı birebir tutuyor; zorluk aynı seed'de haritayı değiştirmiyor, yalnızca düşmanları.
 - [ ] Generate-and-test: N aday üret → metrik → hedefe en yakını seç.
 - [ ] Opsiyonel: basit evrimsel arama (config parametreleri üzerinde mutasyon + seçim).
 - [ ] Expressive Range Analysis: 1000 seed → linearity × leniency ısı haritası (CSV + grafik).

@@ -27,6 +27,9 @@ public class LevelManager : MonoBehaviour
     public ulong RunSeed { get; private set; }
     public int CoinsCollected { get; private set; }
 
+    /// <summary>Kaydırıcılarla istenen harita; null ise normal 4 seviyelik oyun oynanıyor.</summary>
+    public GenerationTarget Custom { get; private set; }
+
     // Toplanan anahtarlar. Her level'da sıfırlanır: yeni harita, yeni kilitler.
     private readonly System.Collections.Generic.HashSet<int> keys =
         new System.Collections.Generic.HashSet<int>();
@@ -69,6 +72,7 @@ public class LevelManager : MonoBehaviour
     public void ApplySeed(string text)
     {
         seedText = text;
+        Custom = null;
         RunSeed = SeedFrom(text);
         StartLevel(0);
     }
@@ -77,8 +81,21 @@ public class LevelManager : MonoBehaviour
     public void NewRandomSeed()
     {
         seedText = "";
+        Custom = null;
         RunSeed = SeedFrom(null);
         StartLevel(0);
+    }
+
+    /// <summary>
+    /// Debug UI: kaydırıcılardaki isteğe göre harita üretir. newMap false ise seed aynı kalır,
+    /// yani yalnızca değiştirilen ayarın etkisi görülür. Çıkışa varınca aynı ayarla yeni harita
+    /// gelir; seed düğmeleri normal oyuna döndürür.
+    /// </summary>
+    public void BuildCustom(GenerationTarget target, bool newMap)
+    {
+        Custom = target;
+        if (newMap) RunSeed = SeedFrom(null);
+        StartLevel(newMap ? 0 : CurrentLevel);
     }
 
     // Debug tuşları: Time.timeScale = 0 iken de çalışır (Update ölçeklenmez),
@@ -91,7 +108,7 @@ public class LevelManager : MonoBehaviour
 
     public void StartLevel(int level)
     {
-        if (level >= levelCount) { Win(); return; }
+        if (Custom == null && level >= levelCount) { Win(); return; }
         CurrentLevel = level;
         Time.timeScale = 1f;
 
@@ -103,7 +120,7 @@ public class LevelManager : MonoBehaviour
 
         // Her level'in seed'i run seed'inden türetilir => tüm koşu tekrarlanabilir
         ulong levelSeed = new Rng(RunSeed).Fork("level" + level).NextULong();
-        builder.Build(baseConfig.ForLevel(level), levelSeed);
+        builder.Build(Custom != null ? baseConfig.ForTarget(Custom) : baseConfig.ForLevel(level), levelSeed);
     }
 
     public void CoinCollected() { CoinsCollected++; }
