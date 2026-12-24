@@ -100,7 +100,6 @@ public class DungeonDebugUI : MonoBehaviour
             RefreshMissionGraph(); return;
         }
         if (legendImage != null) legendImage.enabled = true;
-        if (legendImage != null) legendImage.enabled = true;
 
         LevelManager lm = Level;
         Dungeon d = (lm != null && lm.builder != null) ? lm.builder.Current : null;
@@ -127,6 +126,11 @@ public class DungeonDebugUI : MonoBehaviour
         int count = d.Steps.Count;
         stepIndex = ((stepIndex % count) + count) % count;      // wrap around in both directions
 
+        // Every frame: the player keeps moving while the texture stays the same. In the
+        // "both" view the map is only part of the texture, so the dot would be misplaced.
+        if (viewMode == 0) UpdatePlayerDot(lm, d);
+        else playerDot.gameObject.SetActive(false);
+
         if (stepIndex == shownStep) return;
         shownStep = stepIndex;
 
@@ -151,8 +155,6 @@ public class DungeonDebugUI : MonoBehaviour
         else mapTexture = DungeonMapTexture.Render(step, d.Width, d.Height, 380, regions, -1);
         mapImage.texture = mapTexture;
         mapImage.enabled = true;
-
-        UpdatePlayerDot(lm, d);
 
         stepLabel.text = step.Name + "   (" + (stepIndex + 1) + "/" + count + ")"
                          + (showRegions ? "   regions: " + regionCount : "");
@@ -233,7 +235,7 @@ public class DungeonDebugUI : MonoBehaviour
     {
         Vector3 local = lm.builder.player.transform.position - lm.builder.transform.position;
         float size = Mathf.Max(0.001f, lm.builder.cellSize);
-        return new Cell(Mathf.FloorToInt(local.x / size), Mathf.FloorToInt(local.z / size));
+        return new Cell(Mathf.RoundToInt(local.x / size), Mathf.RoundToInt(local.z / size));   // cells are centred on whole numbers
     }
 
     /// <summary>Moves the white dot on the map to the player's cell.</summary>
