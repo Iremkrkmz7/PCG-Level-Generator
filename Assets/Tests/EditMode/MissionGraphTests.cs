@@ -3,8 +3,8 @@ using NUnit.Framework;
 using PCG.Core;
 
 /// <summary>
-/// Görev grafının kabul ölçütleri (docs/PLAN.md, Aşama 2).
-/// Graf henüz haritaya yerleştirilmiyor; burada yalnızca yapı denetleniyor.
+/// Acceptance criteria of the mission graph:
+/// first its structure, then how it is laid out on the map.
 /// </summary>
 public class MissionGraphTests
 {
@@ -15,7 +15,7 @@ public class MissionGraphTests
         return MissionGraphBuilder.Build(new MissionConfig(), new Rng(seed).Fork("mission"));
     }
 
-    /// <summary>Kilitler yokmuş gibi bakıldığında bile Start'tan Boss'a bir yol olmalı.</summary>
+    /// <summary>Even ignoring locks, there must be a way from Start to Boss.</summary>
     [Test]
     public void StartAlwaysReachesBoss_WhenAllGatesOpen()
     {
@@ -33,8 +33,8 @@ public class MissionGraphTests
     }
 
     /// <summary>
-    /// Asıl kural: anahtar topla, açılan kapıdan geç, tekrar ara. Sonunda Boss'a
-    /// varılmalı. "Anahtar kapıdan önce" demek yetmez — zincirin çözülebilmesi lazım.
+    /// The main rule: collect a key, go through the door it opens, search again. Boss must be
+    /// reachable in the end. "Key before door" is not enough: the chain must be solvable.
     /// </summary>
     [Test]
     public void EveryGraph_IsSolvableByProgressiveUnlock()
@@ -48,7 +48,7 @@ public class MissionGraphTests
         Assert.IsEmpty(bad, "Unsolvable graphs:\n" + string.Join("\n", bad.ToArray()));
     }
 
-    /// <summary>Her kilidin anahtarı, o kilit kapalıyken erişilebilir olmalı.</summary>
+    /// <summary>Every lock's key must be reachable while that lock is closed.</summary>
     [Test]
     public void EveryKey_IsReachableBeforeItsGate()
     {
@@ -61,7 +61,7 @@ public class MissionGraphTests
             {
                 if (e.Kind != EdgeKind.Locked) continue;
 
-                // O kilit dışındaki bütün kapılar açık; bu kapı kapalı
+                // Every door except this lock's is open; this one is closed
                 var keys = new HashSet<int>();
                 for (int k = 0; k < 16; k++) if (k != e.KeyId) keys.Add(k);
 
@@ -78,8 +78,8 @@ public class MissionGraphTests
     }
 
     /// <summary>
-    /// Hazine garantisi. Mevcut üreticide hazine "uygun çıkmaz uç kaldıysa" çıkıyordu;
-    /// 16 haritanın 6'sında hiç yoktu. Grafta düğüm olarak var, yani her zaman var.
+    /// Treasure is guaranteed. In Classic it only appeared if a suitable dead end was left;
+    /// 6 of 16 maps had none. In the graph it is a node, so it is always there.
     /// </summary>
     [Test]
     public void TreasureCount_IsAlwaysSatisfied()
@@ -97,8 +97,8 @@ public class MissionGraphTests
     }
 
     /// <summary>
-    /// Graf haritaya yerleştirilebiliyor mu: her harita geçerli olmalı ve her
-    /// kilitli kenar için haritada bir kapı, her anahtar düğümü için bir anahtar olmalı.
+    /// Can the graph be laid out on the map: every map must be valid, with a door
+    /// for every locked edge and a key for every key node.
     /// </summary>
     [Test]
     public void MissionGraphMode_ProducesValidDungeons()
@@ -135,7 +135,7 @@ public class MissionGraphTests
                             + string.Join(System.Environment.NewLine, bad.ToArray()));
     }
 
-    /// <summary>Aynı seed aynı grafı vermeli — üreticinin geri kalanıyla aynı kural.</summary>
+    /// <summary>The same seed must give the same graph, as in the rest of the generator.</summary>
     [Test]
     public void SameSeed_ProducesIdenticalGraph()
     {

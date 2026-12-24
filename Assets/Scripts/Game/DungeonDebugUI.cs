@@ -5,14 +5,14 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// <summary>
-/// F1 ile açılıp kapanan çalışma anı kontrol paneli (docs/PLAN.md, Aşama 1).
-/// Seed girişi, metrikler, doğrulama sonucu ve doğuş güvenliği ölçümü.
+/// Runtime control panel, opened and closed with F1.
+/// Seed input, metrics, validation result and spawn safety measurement.
 ///
-/// Tamamı koddan kurulur: sahnede hiçbir prefab/bağlantı gerektirmez, kendi
-/// Canvas'ını ve (yoksa) EventSystem'ini oluşturur. Böylece sahne yeniden
-/// kurulduğunda ya da başka bir sahneye taşındığında bozulmaz.
+/// Built entirely from code: needs no prefab or reference in the scene, and makes its own
+/// Canvas and (if missing) EventSystem. So it survives setting the scene up again or
+/// moving to another scene.
 ///
-/// Üretim mantığına dokunmaz: yalnızca LevelManager'ın açık API'sini çağırır.
+/// Does not touch generation: it only calls LevelManager's public API.
 /// </summary>
 [DisallowMultipleComponent]
 public class DungeonDebugUI : MonoBehaviour
@@ -38,21 +38,21 @@ public class DungeonDebugUI : MonoBehaviour
     private GameObject canvasObject;
     private GameObject panel;
 
-    // Aşama görselleştirici
+    // Step viewer
     private GameObject mapPanel;
     private RawImage mapImage;
     private Text stepLabel;
     private Texture2D mapTexture;
     private int stepIndex;
     private int shownStep = -1;
-    private Dungeon shownMap;          // seed değil harita: aynı seed farklı ayarla yeniden üretilebiliyor
+    private Dungeon shownMap;          // the map, not the seed: the same seed can be generated again with other settings
     private bool showRegions;
-    private int viewMode;              // 0 harita, 1 graf, 2 ikisi birden
+    private int viewMode;              // 0 map, 1 graph, 2 both
     private MissionGraph mission;
-    private RectTransform playerDot;   // haritada oyuncunun yeri
+    private RectTransform playerDot;   // where the player is on the map
     private RawImage legendImage;
     private Texture2D legendTexture;
-    private int shownRoom = -2;        // grafta vurgulanan dugum
+    private int shownRoom = -2;        // node highlighted in the graph
     private bool playing;
     private float playTimer;
     private InputField seedField;
@@ -65,7 +65,7 @@ public class DungeonDebugUI : MonoBehaviour
 
     void Start()
     {
-        // Sahnede bu bileşen iki kez ekliydi; paneller üst üste biniyordu. Yalnızca ilki çalışsın
+        // This component was on the scene twice and the panels overlapped. Only the first one runs
         if (GetComponent<DungeonDebugUI>() != this) { enabled = false; Destroy(this); return; }
 
         EnsureEventSystem();
@@ -90,13 +90,13 @@ public class DungeonDebugUI : MonoBehaviour
         RefreshMap();
     }
 
-    /// <summary>Aşama görselleştirici: adım seçimi, oynatma ve dokunun yeniden çizimi.</summary>
+    /// <summary>Step viewer: choosing a step, playback and redrawing the texture.</summary>
     void RefreshMap()
     {
         if (viewMode == 1)
         {
             if (playerDot != null) playerDot.gameObject.SetActive(false);
-            if (legendImage != null) legendImage.enabled = false;   // graf renkleri farkli
+            if (legendImage != null) legendImage.enabled = false;   // graph colours are different
             RefreshMissionGraph(); return;
         }
         if (legendImage != null) legendImage.enabled = true;
@@ -121,26 +121,26 @@ public class DungeonDebugUI : MonoBehaviour
             if (playTimer >= 1f) { playTimer = 0f; stepIndex++; }
         }
 
-        // Generate new mapilince baştan başla
+        // start over when a new map is generated
         if (d != shownMap) { shownMap = d; mission = MissionOf(d); stepIndex = 0; shownStep = -1; }
 
         int count = d.Steps.Count;
-        stepIndex = ((stepIndex % count) + count) % count;      // iki yönde de dönsün
+        stepIndex = ((stepIndex % count) + count) % count;      // wrap around in both directions
 
         if (stepIndex == shownStep) return;
         shownStep = stepIndex;
 
-        if (mapTexture != null) Destroy(mapTexture);            // önceki dokuyu sızdırma
+        if (mapTexture != null) Destroy(mapTexture);            // do not leak the previous texture
         DungeonStep step = d.Steps[stepIndex];
         int[,] regions = null;
         int regionCount = 0;
         if (showRegions) regions = DungeonRegions.Compute(step.Tiles, d.Width, d.Height, out regionCount);
         
-        // focusRegion -1: her bolge ayri renk (kopuk parca vurgusu disa aktarimda kullaniliyor)
+        // focusRegion -1: each region gets its own colour (highlighting cut-off parts is for the exporter)
         if (viewMode == 2)
         {
-            // Yan yana karsilastirma: graf ustte, harita altta. Oda numaralari
-            // acik, boylece hangi dugumun hangi oda oldugu gorunuyor.
+            // Side by side: graph on top, map below. Room numbers are shown,
+            // so it is clear which node is which room.
             Texture2D g = MissionGraphTexture.Render(
                 mission, 380, 186, PlayerRoom(lm));
             Texture2D m = DungeonMapTexture.Render(step, d.Width, d.Height, 186,
@@ -159,7 +159,7 @@ public class DungeonDebugUI : MonoBehaviour
     }
 
     /// <summary>
-    /// Görev grafı görünümü: oynanan haritanın kendi grafı.
+    /// Mission graph view: the graph of the map being played.
     /// </summary>
     void RefreshMissionGraph()
     {
@@ -172,7 +172,7 @@ public class DungeonDebugUI : MonoBehaviour
         int room = PlayerRoom(lm);
         if (room != shownRoom) { shownRoom = room; shownStep = -1; }
 
-        if (shownStep == -2) return;        // zaten cizildi
+        if (shownStep == -2) return;        // already drawn
         shownStep = -2;
 
         if (mapTexture != null) Destroy(mapTexture);
@@ -186,13 +186,13 @@ public class DungeonDebugUI : MonoBehaviour
     }
 
 
-    /// <summary>Haritanın grafı. Classic haritada graf yok; orada aynı seed'den örnek bir graf çizilir.</summary>
+    /// <summary>The map's graph. Classic maps have none, so a sample graph from the same seed is drawn.</summary>
     static MissionGraph MissionOf(Dungeon d)
     {
         return d.Mission ?? MissionGraphBuilder.Build(new MissionConfig(), new Rng(d.Seed).Fork("mission"));
     }
 
-    /// <summary>İki dokuyu üst üste birleştirir (graf üstte, harita altta).</summary>
+    /// <summary>Joins two textures (graph on top, map below).</summary>
     static Texture2D StackVertical(Texture2D top, Texture2D bottom, int w, int h)
     {
         var px = new Color32[w * h];
@@ -221,7 +221,7 @@ public class DungeonDebugUI : MonoBehaviour
     }
 
 
-    /// <summary>Oyuncunun bulundugu odanin indeksi; odada degilse -1.</summary>
+    /// <summary>Index of the room the player is in; -1 if not in a room.</summary>
     int PlayerRoom(LevelManager lm)
     {
         if (lm == null || lm.builder == null || lm.builder.Current == null || lm.builder.player == null) return -1;
@@ -236,7 +236,7 @@ public class DungeonDebugUI : MonoBehaviour
         return new Cell(Mathf.FloorToInt(local.x / size), Mathf.FloorToInt(local.z / size));
     }
 
-    /// <summary>Haritadaki beyaz noktayi oyuncunun hucresine tasir.</summary>
+    /// <summary>Moves the white dot on the map to the player's cell.</summary>
     void UpdatePlayerDot(LevelManager lm, Dungeon d)
     {
         if (playerDot == null) return;
@@ -253,7 +253,7 @@ public class DungeonDebugUI : MonoBehaviour
             return;
         }
 
-        // Doku panelde gerilerek gosteriliyor; hucreyi oransal konuma cevir
+        // The texture is stretched in the panel; turn the cell into a relative position
         RectTransform view = (RectTransform)playerDot.parent;
         float px = (c.X + 0.5f) / d.Width * view.rect.width;
         float py = (c.Y + 0.5f) / d.Height * view.rect.height;
@@ -268,7 +268,7 @@ public class DungeonDebugUI : MonoBehaviour
         get { return level != null ? level : LevelManager.Instance; }
     }
 
-    // ---------- her karede tazelenen kısım ----------
+    // ---------- refreshed every frame ----------
 
     void Refresh()
     {
@@ -304,7 +304,7 @@ public class DungeonDebugUI : MonoBehaviour
         sb.Append("Attempts  ").Append(m.Attempts).Append('\n');
         sb.Append("Generated in  ").Append(Num(m.GenerationMs, "F2")).Append(" ms\n");
 
-        // Doğuş güvenliği: "hemen ölüyorum" sorununu Console'a log basmadan görmek için
+        // Spawn safety: shows "I die right away" problems without logging to the Console
         float near = lm.builder.NearestEnemyAtSpawn;
         sb.Append("Nearest enemy at spawn  ")
           .Append(near < 0f ? "none" : Num(near, "F2") + " units");
@@ -317,7 +317,7 @@ public class DungeonDebugUI : MonoBehaviour
             : "INVALID\n" + string.Join("\n", d.Validation.Errors.ToArray());
     }
 
-    // ---------- arayüzü koddan kur ----------
+    // ---------- build the UI from code ----------
 
     void Build()
     {
@@ -362,8 +362,8 @@ public class DungeonDebugUI : MonoBehaviour
 
         stepLabel = MakeText(mapPanel.transform, -10f, 24f, 15, Color.white, "");
 
-        // Image + RawImage ayni objede olamaz: Graphic [DisallowMultipleComponent]
-        // tasiyor, ikincisi sessizce eklenmez. Harita bu yuzden yalniz RawImage tasiyan ayri obje.
+        // Image and RawImage cannot share an object: Graphic has [DisallowMultipleComponent] and
+        // the second one is silently not added. So the map is a separate object with only a RawImage.
         GameObject view = new GameObject("Map", typeof(RawImage));
         view.transform.SetParent(mapPanel.transform, false);
         RectTransform vrt = view.GetComponent<RectTransform>();
@@ -372,10 +372,10 @@ public class DungeonDebugUI : MonoBehaviour
         vrt.anchoredPosition = new Vector2(12f, -38f);
         vrt.sizeDelta = new Vector2(380f, 380f);
         mapImage = view.GetComponent<RawImage>();
-        mapImage.enabled = false;              // doku gelene kadar beyaz kutu gorunmesin
+        mapImage.enabled = false;              // no white box until the texture arrives
 
-        // Oyuncu izi: dokuyu her karede yeniden cizmek pahali olurdu, bunun yerine
-        // ustune kucuk bir UI noktasi koyup konumunu guncelliyoruz.
+        // Player marker: redrawing the texture every frame would be expensive, so a small
+        // UI dot sits on top and only its position is updated.
         GameObject dot = new GameObject("PlayerDot", typeof(Image));
         dot.transform.SetParent(view.transform, false);
         dot.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0.95f);
@@ -385,7 +385,7 @@ public class DungeonDebugUI : MonoBehaviour
         playerDot.sizeDelta = new Vector2(9f, 9f);
         playerDot.gameObject.SetActive(false);
 
-        // Renk aciklamasi: harita tek basina okunabilsin
+        // Legend: the map should be readable on its own
         GameObject leg = new GameObject("Legend", typeof(RawImage));
         leg.transform.SetParent(mapPanel.transform, false);
         RectTransform lrt = leg.GetComponent<RectTransform>();
@@ -423,7 +423,7 @@ public class DungeonDebugUI : MonoBehaviour
         if (Level != null) Level.BuildCustom(Wanted(), newMap);
     }
 
-    /// <summary>Kaydırıcıların şu anki hâli.</summary>
+    /// <summary>The current state of the sliders.</summary>
     GenerationTarget Wanted()
     {
         return new GenerationTarget
@@ -439,27 +439,27 @@ public class DungeonDebugUI : MonoBehaviour
     {
         if (Level == null) return;
         Level.NewRandomSeed();
-        // Üretilen sayıyı kutuya yaz: beğenilen rastgele harita böylece tekrar üretilebilir
+        // Write the generated number into the box, so a random map you like can be made again
         seedField.text = Level.RunSeed.ToString();
     }
 
     Canvas MakeCanvas()
     {
-        // ScreenSpaceOverlay canvas KÖK obje olmalı: başka bir objenin altına
-        // konursa ebeveynin ölçeği tüm panele sinip yazıyı bulanıklaştırır.
+        // A ScreenSpaceOverlay canvas must be a ROOT object: under another object, the parent's
+        // scale affects the whole panel and blurs the text.
         GameObject go = new GameObject("PCG_DebugCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
         canvasObject = go;
 
         Canvas c = go.GetComponent<Canvas>();
         c.renderMode = RenderMode.ScreenSpaceOverlay;
-        c.sortingOrder = 100;             // oyun UI'ının üstünde kalsın
+        c.sortingOrder = 100;             // stay on top of the game UI
 
-        // pixelPerfect: UI elemanlarını tam piksel sınırına oturtur. Kapalıyken legacy
-        // Text yarım piksele denk gelip bulanık görünür — uGUI'de bulanıklığın bir numaralı sebebi.
+        // pixelPerfect: snaps UI elements to whole pixels. Without it, legacy Text can land on
+        // half pixels and look blurry, the number one cause of blur in uGUI.
         c.pixelPerfect = true;
 
-        // ConstantPixelSize: yazı ekran çözünürlüğünden bağımsız, piksel birebir çizilir.
-        // ScaleWithScreenSize'da Game view referanstan küçükse metin küçültülüp bulanıyordu.
+        // ConstantPixelSize: text does not depend on the screen resolution and is drawn 1:1.
+        // With ScaleWithScreenSize, a Game view smaller than the reference shrank and blurred it.
         CanvasScaler s = go.GetComponent<CanvasScaler>();
         s.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
         s.scaleFactor = Mathf.Max(0.5f, uiScale);
@@ -468,20 +468,20 @@ public class DungeonDebugUI : MonoBehaviour
 
     void OnDestroy()
     {
-        // Canvas kök objede duruyor; bu bileşen giderse o da gitsin
+        // The Canvas is a root object; it should go when this component goes
         if (canvasObject != null) Destroy(canvasObject);
         if (mapTexture != null) Destroy(mapTexture);
         if (legendTexture != null) Destroy(legendTexture);
     }
 
-    /// <summary>uGUI butonları ve giriş kutusu EventSystem olmadan hiç tepki vermez.</summary>
+    /// <summary>uGUI buttons and input fields do not react at all without an EventSystem.</summary>
     void EnsureEventSystem()
     {
         if (FindFirstObjectByType<EventSystem>() != null) return;
         new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
     }
 
-    // ---------- küçük uGUI yardımcıları ----------
+    // ---------- small uGUI helpers ----------
 
     static Font BuiltinFont()
     {
@@ -496,14 +496,14 @@ public class DungeonDebugUI : MonoBehaviour
         go.transform.SetParent(parent, false);
         go.GetComponent<Image>().color = color;
         RectTransform rt = go.GetComponent<RectTransform>();
-        rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);   // sol üst köşeye sabitle
+        rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);   // anchor to the top left corner
         rt.pivot = new Vector2(0f, 1f);
         rt.anchoredPosition = pos;
         rt.sizeDelta = size;
         return go;
     }
 
-    /// <summary>Sağ üst köşeye sabitlenen kutu (harita paneli için).</summary>
+    /// <summary>A box anchored to the top right corner (for the map panel).</summary>
     static GameObject MakeBoxRight(Transform parent, Vector2 pos, Vector2 size, Color color)
     {
         GameObject go = new GameObject("MapPanel", typeof(Image));
@@ -588,22 +588,22 @@ public class DungeonDebugUI : MonoBehaviour
         return input;
     }
 
-    /// <summary>Solda ad ve değer, sağda tam sayı adımlı kaydırıcı.</summary>
+    /// <summary>Name and value on the left, a slider with whole steps on the right.</summary>
     static Slider AddSlider(Transform parent, ref float y, string label, float min, float max, float value, string unit)
     {
         Text name = MakeText(parent, y, 22f, 15, Dim, "");
         name.GetComponent<RectTransform>().sizeDelta = new Vector2(170f, 22f);
 
-        // Saydam zemin: ince çizginin üstüne altına tıklamak da kaydırıcıyı tutsun
+        // Transparent background: clicking above or below the thin line should grab the slider too
         GameObject box = MakeBox(parent, new Vector2(188f, y), new Vector2(180f, 22f), Color.clear);
         box.name = label;
         Bar(box.transform, "Track", 0f, 1f, 6f, new Color(1f, 1f, 1f, 0.18f));
 
-        // Slider dolgunun ve tutamağın dikey sınırlarını ebeveyne eşitliyor: kalınlığı ebeveyn belirler
+        // Slider sets the vertical bounds of fill and handle to those of the parent: the parent decides the thickness
         RectTransform fillArea = Bar(box.transform, "FillArea", 0f, 1f, 6f, Color.clear);
         RectTransform fill = Bar(fillArea, "Fill", 0f, 1f, 0f, new Color(0.36f, 0.62f, 0.92f, 1f));
 
-        // Tutamağın ortası uçlara tam gelsin ama kutudan taşmasın
+        // The middle of the handle should reach both ends without leaving the box
         RectTransform area = new GameObject("HandleArea", typeof(RectTransform)).GetComponent<RectTransform>();
         area.SetParent(box.transform, false);
         area.anchorMin = Vector2.zero;
@@ -643,7 +643,7 @@ public class DungeonDebugUI : MonoBehaviour
         return rt;
     }
 
-    /// <summary>Yalnızca fareyle oynar; ok tuşları seçili kalan kaydırıcıyı değiştirmesin.</summary>
+    /// <summary>Moves with the mouse only, so the arrow keys do not change a slider that is still selected.</summary>
     class MouseSlider : Slider
     {
         public override void OnMove(AxisEventData e) { }

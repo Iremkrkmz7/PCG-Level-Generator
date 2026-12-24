@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using PCG.Core;
 
-/// <summary>Üretici gerçekten farklı haritalar veriyor mu?</summary>
+/// <summary>Does the generator really give different maps?</summary>
 public class ExpressiveRangeTests
 {
     [Test]

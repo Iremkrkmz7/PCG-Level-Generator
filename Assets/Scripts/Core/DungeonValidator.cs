@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace PCG.Core
 {
-    /// <summary>Üretilen haritanın "oynanabilir" olup olmadığını algoritmik olarak kontrol eder.</summary>
+    /// <summary>Checks whether a generated map is playable.</summary>
     public static class DungeonValidator
     {
         public static ValidationReport Validate(Dungeon d, GeneratorConfig cfg)
@@ -19,21 +19,21 @@ namespace PCG.Core
             if (d.StartRoomId == d.BossRoomId)
                 rep.Errors.Add("Start and Boss are the same room");
 
-            // Flood fill: Start merkezinden yürünebilir tüm hücreler
+            // Flood fill: every walkable cell reachable from the centre of Start
             int[,] dist = DistanceField(d, d.StartRoom.Center);
 
-            // 1) Oyuncu çıkışa ulaşabiliyor mu?
+            // 1) Can the player reach the exit?
             var boss = d.BossRoom.Center;
             if (dist[boss.X, boss.Y] < 0) rep.Errors.Add("No path to the Boss/exit room");
 
-            // 2) Erişilemeyen yürünebilir alan kaldı mı?
+            // 2) Is any walkable area left unreachable?
             int unreachable = 0;
             for (int x = 0; x < d.Width; x++)
                 for (int y = 0; y < d.Height; y++)
                     if (d.IsWalkable(x, y) && dist[x, y] < 0) unreachable++;
             if (unreachable > 0) rep.Errors.Add("Unreachable cells: " + unreachable);
 
-            // 3) Tüm spawn'lar erişilebilir mi, Start odasında düşman var mı?
+            // 3) Can every spawn be reached, and is Start free of enemies?
             var s = d.StartRoom;
             foreach (var sp in d.Spawns)
             {
@@ -43,31 +43,31 @@ namespace PCG.Core
                     rep.Errors.Add("Enemy in the start room");
             }
 
-            // 4) Zorluk monoton mu? Boss en derin oda olmalı.
-            // Bu yalnızca Classic modun kuralı: orada Boss zaten "en derin oda" diye
-            // seçiliyor, ihlali bir hata demektir. MissionGraph modunda Boss'u graf
-            // belirliyor ve kestirmeler BFS derinliğini değiştirdiği için yan dallar
-            // Boss'tan derin kalabilir — bu tasarımın parçası, hata değil.
+            // 4) Does difficulty only rise? Boss should be the deepest room.
+            // This rule is for Classic mode only: Boss is chosen there as "the deepest room",
+            // so breaking it means a bug. In MissionGraph mode the graph decides where Boss is,
+            // and shortcuts change the BFS depth, so side branches can end up deeper than Boss.
+            // That is part of the design, not an error.
             if (cfg.Mode == GenerationMode.Classic)
                 foreach (var r in d.Rooms)
                     if (r.Depth > d.BossRoom.Depth)
                         rep.Errors.Add("Room deeper than the Boss: " + r.Id);
 
-            // Oda tipi kuralları (derinlik, yasak komşu): üreticiyle aynı tablo
+            // Room type rules (depth, forbidden neighbour): the same table the generator uses
             RoomRules.Validate(d, cfg.RoomRules, rep);
 
-            // 5) Kilit-anahtar zinciri harita üzerinde çözülebiliyor mu?
-            // Grafın çözülebilir olması yetmiyor: A* koridorları yeniden kullandığı
-            // için kapı, anahtara giden yolu da kesebiliyor. Bu kontrol olmadan
-            // 300 haritanın 10'unda anahtar ulaşılamaz kalıyordu.
+            // 5) Can the lock and key chain be solved on the map itself?
+            // A solvable graph is not enough: A* reuses corridors, so a door can also cut off
+            // the way to its own key. Without this check the key was unreachable on
+            // 10 of 300 maps.
             if (cfg.Mode == GenerationMode.MissionGraph) ValidateLockAndKey(d, rep);
 
             return rep;
         }
 
         /// <summary>
-        /// Anahtar topla → açılan kapıdan geç → tekrar ara. Grafta değil, gerçek
-        /// hücreler üzerinde. Geçemezse harita atılır ve yeni deneme yapılır.
+        /// Collect keys → go through the doors they open → search again. Done on the real cells,
+        /// not on the graph. A map that fails is thrown away and a new attempt is made.
         /// </summary>
         private static void ValidateLockAndKey(Dungeon d, ValidationReport rep)
         {
@@ -96,7 +96,7 @@ namespace PCG.Core
             if (!seen[boss.X, boss.Y])
                 rep.Errors.Add("Boss cannot be reached through the lock and key chain");
 
-            // Anahtar gerçekten gerekli mi: o tek anahtar eksikken Boss'a varılamamalı
+            // Is the key really needed? With only that key missing, Boss must be out of reach
             foreach (var sp in d.Spawns)
             {
                 if (sp.Kind != SpawnKind.Key) continue;
@@ -109,7 +109,7 @@ namespace PCG.Core
 
         private static long Pack(Cell c) { return ((long)c.X << 32) | (uint)c.Y; }
 
-        /// <summary>Kapı hücresi yalnızca anahtarı varsa geçilir.</summary>
+        /// <summary>A door cell can be crossed only with its key.</summary>
         private static bool[,] ReachableWithKeys(Dungeon d, HashSet<int> keys, Dictionary<long, int> doorKey)
         {
             var seen = new bool[d.Width, d.Height];
@@ -141,7 +141,7 @@ namespace PCG.Core
             return seen;
         }
 
-        /// <summary>BFS mesafe alanı (4-yön). Erişilemeyen hücreler -1.</summary>
+        /// <summary>BFS distance field (4 directions). Unreachable cells are -1.</summary>
         public static int[,] DistanceField(Dungeon d, Cell from)
         {
             var dist = new int[d.Width, d.Height];
@@ -167,7 +167,7 @@ namespace PCG.Core
         }
     }
 
-    /// <summary>Portföydeki "kalite karşılaştırması" ekranının ham verisi.</summary>
+    /// <summary>Raw data for comparing map quality.</summary>
     public static class DungeonAnalyzer
     {
         public static DungeonMetrics Compute(Dungeon d)

@@ -7,10 +7,10 @@ using UnityEngine;
 using UnityEngine.AI;
 
 /// <summary>
-/// Oyuncuyu bota devreder (varsayılan tuş B): anahtarı alır, kapıdan geçer, çıkışa gider.
-/// Kararı simülasyondaki botla aynı kod verir (BotBrain); burada yalnızca NavMeshAgent sürülür.
+/// Hands the player over to the bot (key B by default): takes the key, goes through the door, reaches the exit.
+/// Decisions come from the same code as the simulated bot (BotBrain); this only drives the NavMeshAgent.
 ///
-/// Sahneye elle eklemek gerekmez, oyun başlayınca oyuncuya kendisi eklenir.
+/// No need to add it to the scene by hand: it attaches itself to the player when the game starts.
 /// </summary>
 public class BotPlayer : MonoBehaviour
 {
@@ -33,7 +33,7 @@ public class BotPlayer : MonoBehaviour
     private Cell at, target;
     private int stepsSincePlan;
     private float nextPlan;
-    private string measuring;          // ölçüm sürerken ekranda görünen ilerleme
+    private string measuring;          // progress shown on screen while measuring
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void AttachToPlayer()
@@ -49,12 +49,12 @@ public class BotPlayer : MonoBehaviour
         manual = GetComponent<Player>();
     }
 
-    /// <summary>Kontrolü bota verir ya da geri alır.</summary>
+    /// <summary>Gives control to the bot or takes it back.</summary>
     public void SetPlaying(bool on)
     {
         Playing = on;
-        if (manual != null) manual.enabled = !on;      // bot oynarken tıklama yolu bozmasın
-        dungeon = null;                                // haritayı baştan oku
+        if (manual != null) manual.enabled = !on;      // clicks must not disturb the route while the bot plays
+        dungeon = null;                                // read the map from scratch
         if (!on && agent.isOnNavMesh) agent.ResetPath();
     }
 
@@ -72,7 +72,7 @@ public class BotPlayer : MonoBehaviour
         Cell now = CellAt(transform.position);
         if (dungeon.IsWalkable(now.X, now.Y) && !Same(now, at)) { at = now; stepsSincePlan++; }
 
-        // Simülasyonla aynı sıklık: üç hücrede bir. Süre sınırı, duvara takılırsa kurtarır.
+        // Same rate as the simulation: every three cells. The time limit helps if it gets stuck on a wall.
         if (Time.time < nextPlan && stepsSincePlan < 3) { Follow(); return; }
         nextPlan = Time.time + replanInterval;
         stepsSincePlan = 0;
@@ -90,7 +90,7 @@ public class BotPlayer : MonoBehaviour
         nextPlan = 0f;
     }
 
-    /// <summary>Yolun biraz ilerisine yürür; yol yoksa bulunduğu hücrenin ortasına (anahtarın üstü).</summary>
+    /// <summary>Walks to a point slightly ahead on the path; with no path, to the middle of its cell (on top of the key).</summary>
     void Follow()
     {
         for (int i = route.Count - 1; i >= 0; i--)
@@ -141,12 +141,12 @@ public class BotPlayer : MonoBehaviour
         GUI.Box(new Rect(Screen.width * 0.5f - 220f, 8f, 440f, 26f), text);
     }
 
-    // ---------- Simülasyonla karşılaştırma ----------
+    // ---------- Comparison with the simulation ----------
 
     /// <summary>
-    /// Aynı haritaları hem oyunda hem BotSimulator'da oynatır, sonucu Markdown tablo olarak verir.
-    /// 1..maps arası run seed'lerinin yalnızca İLK seviyesi; oyun speed kat hızlanır.
-    /// report her haritadan sonra çağrılır (tablo, bitti mi): yarıda kesilirse eldeki kalsın.
+    /// Plays the same maps both in the game and in BotSimulator, and returns the result as a Markdown table.
+    /// Only the FIRST level of run seeds 1..maps; the game runs speed times faster.
+    /// report is called after every map (table, finished?), so an interrupted run keeps what it has.
     /// </summary>
     public IEnumerator CompareWithSimulation(int maps, float speed, System.Action<string, bool> report)
     {

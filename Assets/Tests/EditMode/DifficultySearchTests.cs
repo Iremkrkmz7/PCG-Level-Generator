@@ -2,7 +2,7 @@ using System;
 using NUnit.Framework;
 using PCG.Core;
 
-/// <summary>Arama, istenen zorluğu gerçekten buluyor mu?</summary>
+/// <summary>Does the search really find the requested difficulty?</summary>
 public class DifficultySearchTests
 {
     [TestCase(0.1f)]
@@ -19,7 +19,7 @@ public class DifficultySearchTests
         }
     }
 
-    /// <summary>Oyun haritayı Config + Seed'den yeniden üretiyor; ölçülen harita ile oynanan aynı olmalı.</summary>
+    /// <summary>The game makes the map again from Config + Seed; the measured map and the played one must match.</summary>
     [Test]
     public void Result_CanBeRebuilt_AndIsDeterministic()
     {

@@ -3,21 +3,21 @@ using System.Collections.Generic;
 namespace PCG.Core
 {
     /// <summary>
-    /// Yürünebilir hücreleri bağlı bileşenlere (bölgelere) ayırır — saf C#.
+    /// Splits walkable cells into connected components (regions), in plain C#.
     ///
-    /// İki yerde kullanılıyor:
-    ///   - Bölge ID görselleştirmesi: her bölge ayrı renk, haritanın gerçekten tek
-    ///     parça olup olmadığı tek bakışta görünür.
-    ///   - Doğrulama demosu: bir koridor kapatılınca kopan parçalar kırmızıya boyanır.
+    /// Used in two places:
+    ///   - Region view: each region gets its own colour, so one look shows whether
+    ///     the map is really in one piece.
+    ///   - Validation demo: when a corridor is blocked, the parts cut off turn red.
     ///
-    /// Doğrulayıcının DistanceField'ı yalnızca Start'tan erişilebilenleri bulur;
-    /// burada Start'a bağlı olmayan parçalar da ayrı ayrı numaralanır.
+    /// The validator's DistanceField only finds what can be reached from Start;
+    /// here the parts not connected to Start get their own numbers too.
     /// </summary>
     public static class DungeonRegions
     {
         /// <summary>
-        /// Her yürünebilir hücreye bölge numarası (0'dan başlar) yazar; yürünemez hücre -1.
-        /// Numaralar tarama sırasına göre verilir, yani deterministiktir.
+        /// Writes a region number (from 0) for each walkable cell, and -1 for the rest.
+        /// Numbers follow the scan order, so they are deterministic.
         /// </summary>
         public static int[,] Compute(Dungeon d, out int regionCount)
         {
@@ -25,8 +25,8 @@ namespace PCG.Core
         }
 
         /// <summary>
-        /// Ham tile dizisi üzerinde aynı hesap. Aşama görselleştirici bunu kullanıyor:
-        /// her adımın kendi tile durumu var, bitmiş haritanınki değil.
+        /// The same on a raw tile array. The step viewer uses this one, because
+        /// each step has its own tiles, not those of the finished map.
         /// </summary>
         public static int[,] Compute(Tile[,] tiles, int w, int h, out int regionCount)
         {
@@ -66,9 +66,9 @@ namespace PCG.Core
         }
 
         /// <summary>
-        /// Dungeon.IsWalkable ile AYNI tanım olmalı. Door başta unutulmuştu: doğrulayıcı
-        /// haritayı tek parça görürken bölge görünümü her kapıda ikiye bölüyordu, yani
-        /// ekranda "yol yok" gibi duruyordu — harita sağlamken görselleştirme yanlıştı.
+        /// Must match Dungeon.IsWalkable. Door was forgotten at first: the validator saw one
+        /// connected map while the region view split it at every door, so it looked as if there
+        /// was no way through. The map was fine, the picture was wrong.
         /// </summary>
         static bool Walkable(Tile[,] t, int w, int h, int x, int y)
         {
@@ -77,7 +77,7 @@ namespace PCG.Core
             return tile == Tile.Floor || tile == Tile.Corridor || tile == Tile.Door;
         }
 
-        /// <summary>Verilen hücrenin bölgesi; yürünemezse -1.</summary>
+        /// <summary>Region of the given cell; -1 if it is not walkable.</summary>
         public static int At(int[,] region, Cell c)
         {
             if (c.X < 0 || c.Y < 0 || c.X >= region.GetLength(0) || c.Y >= region.GetLength(1)) return -1;

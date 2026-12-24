@@ -5,31 +5,31 @@ using UnityEngine;
 using UnityEngine.AI;
 
 /// <summary>
-/// Core'un ürettiği Dungeon verisini sahneye döker: zemin/duvar tile'ları,
-/// runtime NavMesh bake, oyuncu/düşman/ödül/çıkış yerleşimi.
-/// Eski LevelGenerator.SpawnPlane/SpawnEnemies/SpawnCoins'in yerini alır.
+/// Turns the Dungeon data made by Core into a scene: floor and wall tiles,
+/// runtime NavMesh bake, and placement of player, enemies, rewards and exit.
+/// Replaces the old LevelGenerator.SpawnPlane/SpawnEnemies/SpawnCoins.
 ///
-/// Bu sınıfın koruduğu üç kural (hepsi sessizce bozulabilen, pahalı hatalar):
-/// 1. Sıra: tile'lar -> NavMesh bake -> oyuncu -> spawn'lar. Bake'ten önce zemin
-///    yoksa NavMesh boş çıkar; oyuncu bake'ten önce taşınmazsa agent bağlanamaz.
-/// 2. Eski level'in geometrisi yeni bake'e karışmamalı (bkz. Clear).
-/// 3. Config ile sahne tutarlı olmalı: agent yarıçapı koridora sığmalı
-///    (CheckAgentRadius), başlangıç düşman görüş menzilinin dışında olmalı
-///    (CheckSpawnSafety). İkisi de bozulursa Console'a ne yapılacağını yazar.
+/// Three rules this class protects (each can break silently, at a high cost):
+/// 1. Order: tiles -> NavMesh bake -> player -> spawns. With no floor before the bake the
+///    NavMesh is empty; if the player is not moved after the bake, the agent cannot attach.
+/// 2. The old level's geometry must not end up in the new bake (see Clear).
+/// 3. Config and scene must agree: the agent radius must fit the corridors
+///    (CheckAgentRadius), and the start must be outside enemy detection range
+///    (CheckSpawnSafety). If either fails, the Console says what to do.
 /// </summary>
 public class DungeonBuilder : MonoBehaviour
 {
     [Header("Prefabs")]
-    public GameObject floorPrefab;      // 1x1 Quad/Plane veya küp
-    public GameObject wallPrefab;       // 1x2x1 küp
+    public GameObject floorPrefab;      // 1x1 Quad/Plane or cube
+    public GameObject wallPrefab;       // 1x2x1 cube
     public GameObject enemyPrefab;      // NPC.cs + NavMeshAgent
-    public GameObject coinPrefab;       // Coin.cs (ödül)
+    public GameObject coinPrefab;       // Coin.cs (reward)
     public GameObject exitPrefab;       // Exit.cs (trigger)
     public GameObject keyPrefab;        // Key.cs (trigger)
     public GameObject doorPrefab;       // Door.cs + NavMeshObstacle (carving)
 
     [Header("Scene")]
-    public NavMeshSurface navSurface;   // bu objenin üstünde, Collect Objects = Children
+    public NavMeshSurface navSurface;   // on this object, Collect Objects = Children
     public NavMeshAgent player;
     public GameObject gameOverText;
     public float cellSize = 1f;
@@ -39,18 +39,18 @@ public class DungeonBuilder : MonoBehaviour
 
     public Dungeon Current { get; private set; }
 
-    // DEĞİŞTİ: her build kendi konteynerine kurulur. Destroy() frame sonunda çalıştığı için
-    // eski kök aynı frame'deki BuildNavMesh()'e karışmasın diye hiyerarşiden hemen koparılır.
+    // Every build gets its own container. Destroy() runs at the end of the frame, so the old
+    // root is detached at once to keep it out of BuildNavMesh() in the same frame.
     private Transform _root;
-    // Build'e gelen config: doğrulamalar ve düşman görüş menzili için sonradan da lazım
+    // Config passed to Build: needed later for the checks and for enemy detection range
     private GeneratorConfig _cfg;
 
-    // Populate'teki tier hesabı 1 + (int)(Difficulty*3) => en fazla 4
+    // Tier in Populate is 1 + (int)(Difficulty*3) => at most 4
     private const int MaxTier = 4;
 
     public Dungeon Build(GeneratorConfig cfg, ulong seed)
     {
-        // DEĞİŞTİ: Inspector bağlantıları eksikse NullReference yerine anlaşılır hata ver.
+        // If Inspector references are missing, give a clear error instead of a NullReference.
         if (!HasRequiredRefs()) return null;
 
         Clear();
@@ -67,12 +67,12 @@ public class DungeonBuilder : MonoBehaviour
         CheckAgentRadius();
         CheckSpawnSafety();
         BuildTiles(Current);
-        navSurface.BuildNavMesh();                 // tile'lar oluştuktan SONRA
+        navSurface.BuildNavMesh();                 // AFTER the tiles exist
         PlacePlayer(Current);
         PlaceSpawns(Current);
         MeasureNearestEnemy();
 
-        // En son: yalnızca görüntü ekler, NavMesh ve oyun kuralları bundan etkilenmez
+        // Last: only adds visuals, so the NavMesh and the rules are not affected
         var dresser = GetComponent<DungeonDresser>();
         if (dresser == null) dresser = gameObject.AddComponent<DungeonDresser>();
         dresser.Dress(Current, this, _root);
@@ -80,9 +80,9 @@ public class DungeonBuilder : MonoBehaviour
     }
 
     /// <summary>
-    /// Doğuş anında oyuncuya en yakın düşmanın mesafesi; düşman yoksa -1.
-    /// Hesaptaki güvenli mesafenin (CheckSpawnSafety) sahnede gerçekten tuttuğunu
-    /// ölçer — Debug UI bunu gösteriyor, böylece Console'a log basmaya gerek kalmıyor.
+    /// Distance from the player to the nearest enemy at spawn; -1 if there are no enemies.
+    /// Measures whether the calculated safe distance (CheckSpawnSafety) really holds in the
+    /// scene. The debug UI shows it, so there is no need to log it to the Console.
     /// </summary>
     public float NearestEnemyAtSpawn { get; private set; }
 
@@ -115,10 +115,10 @@ public class DungeonBuilder : MonoBehaviour
             for (int y = 0; y < d.Height; y++)
             {
                 Tile t = d.Tiles[x, y];
-                // Door da zemin ister. Eskiden hiçbir dala girmiyordu: kapı hücresinde
-                // zemin üretilmiyor, koridorun ortasında delik kalıyor ve NavMesh
-                // köprüleyemediği için oyuncu oradan GEÇEMİYORDU.
-                // Kapının kendisi (anahtarsız engelleyen obje) Aşama 2.3'te gelecek.
+                // A Door needs floor too. It used to match no branch: no floor was made in the door
+                // cell, which left a hole in the corridor that the NavMesh could not bridge, so the
+                // player could NOT GET THROUGH.
+                // The door itself (the object that blocks without a key) is placed with the spawns.
                 if (t == Tile.Floor || t == Tile.Corridor || t == Tile.Door)
                     Spawn(floorPrefab, CellToWorld(x, y, 0f));
                 else if (t == Tile.Wall)
@@ -131,12 +131,12 @@ public class DungeonBuilder : MonoBehaviour
         var c = d.StartRoom.Center;
         Vector3 pos = CellToWorld(c.X, c.Y, 0f);
 
-        // DEĞİŞTİ: NavMeshAgent kendini OnEnable'da NavMesh'e kaydeder. İki kayıt denemesi de
-        // başarısız oluyordu: (1) sahne yüklenirken henüz NavMesh yok, (2) BuildNavMesh()
-        // sırasında Unity mevcut agent'ları yeniden bağlamayı deniyor ama oyuncu hâlâ
-        // (0,0,0)'da, yani boşlukta. Kaydı başarısız agent'ta Warp ve SetDestination
-        // sessizce hiçbir şey yapmaz -> oyuncu hiç yürümez.
-        // Çözüm: bake bittikten sonra agent'ı kapat, Start odasına taşı, sonra aç.
+        // A NavMeshAgent registers with the NavMesh in OnEnable. Both attempts used to fail:
+        // (1) there is no NavMesh yet while the scene loads, (2) during BuildNavMesh() Unity
+        // tries to attach existing agents again, but the player is still at (0,0,0), in empty
+        // space. On an agent that failed to register, Warp and SetDestination silently do
+        // nothing -> the player never walks.
+        // Fix: after the bake, disable the agent, move it to the Start room, then enable it.
         player.enabled = false;
         player.transform.position = pos;
         player.enabled = true;
@@ -149,9 +149,9 @@ public class DungeonBuilder : MonoBehaviour
     }
 
     /// <summary>
-    /// Başlangıç odası ancak düşmanlar oyuncuyu doğduğu anda GÖRMÜYORSA güvenlidir.
-    /// En yakın düşmanın Öklid uzaklığı en kötü durumda Manhattan/√2'dir; bu, en büyük
-    /// görüş menzilinden küçükse oyuncu kaçamadan ölür.
+    /// The start room is only safe if enemies do NOT SEE the player on spawning.
+    /// In the worst case the nearest enemy's Euclidean distance is Manhattan/√2; if that is
+    /// below the longest detection range, the player dies with no chance to run.
     /// </summary>
     void CheckSpawnSafety()
     {
@@ -166,9 +166,9 @@ public class DungeonBuilder : MonoBehaviour
     }
 
     /// <summary>
-    /// Koridorlar 1 hücre geniş. NavMesh bake'i her duvardan agentRadius kadar tıraşlar,
-    /// yani koridorda kalan genişlik cellSize - 2*agentRadius. Sıfıra inerse koridorda
-    /// hiç NavMesh oluşmaz ve oyuncu Start odasından çıkamaz — hata da vermez.
+    /// Corridors are 1 cell wide. The NavMesh bake trims agentRadius off every wall, so the
+    /// width left in a corridor is cellSize - 2*agentRadius. At zero there is no NavMesh in
+    /// corridors at all and the player cannot leave the Start room, with no error shown.
     /// </summary>
     void CheckAgentRadius()
     {
@@ -192,29 +192,29 @@ public class DungeonBuilder : MonoBehaviour
             {
                 case SpawnKind.Enemy:
                     if (enemyPrefab == null) break;
-                    // Zemin hizasında doğar: NavMesh zeminin 0.5 üstünde, agent 1 birim
-                    // yukarıda doğarsa "not close enough to the NavMesh" ile bağlanamayabilir.
+                    // Spawn at floor level: the NavMesh is 0.5 above the floor, and an agent spawned 1 unit
+                    // higher may fail to attach with "not close enough to the NavMesh".
                     var e = Spawn(enemyPrefab, pos);
                     var npc = e.GetComponent<NPC>();
                     if (npc != null)
                     {
                         npc.gameOverText = gameOverText;
                         EnemyType type = _cfg.EnemyTypes[s.TypeIndex];
-                        npc.detectionRange = _cfg.EnemyDetectionBase + s.Tier + type.DetectionBonus;  // derindeki düşman daha uzağı görür
+                        npc.detectionRange = _cfg.EnemyDetectionBase + s.Tier + type.DetectionBonus;  // deeper enemies see further
                         e.transform.localScale *= type.SizeScale;
 
-                        // Hız prefab'dan değil config'ten: Inspector'dan ayarlanabilsin,
-                        // prefab'ı yeniden üretmek gerekmesin.
+                        // Speed comes from the config, not the prefab: it can be set in the Inspector
+                        // without making the prefab again.
                         var agent = e.GetComponent<NavMeshAgent>();
                         if (agent != null)
                         {
                             agent.speed = _cfg.EnemySpeed * type.SpeedScale;
-                            // Ajan yarıçapı boyla büyür; temas menzili de aynı kadar büyümezse iri düşman dokunamaz
+                            // The agent radius grows with size; the contact range must grow too, or a big enemy could not touch
                             npc.attackRange += agent.radius * (type.SizeScale - 1f);
                         }
 
-                        // Düşman kendi odasının bekçisi: spawn verisindeki RoomId zaten vardı,
-                        // FSM'e kadar taşınmıyordu. Oyuncu odadan çıkınca düşman eve döner.
+                        // Each enemy guards its own room. RoomId was already in the spawn data but never
+                        // reached the FSM. When the player leaves the room, the enemy goes home.
                         Room room = d.Rooms[s.RoomId];
                         Vector3 lo = CellToWorld(room.X, room.Y, 0f);
                         Vector3 hi = CellToWorld(room.X + room.W - 1, room.Y + room.H - 1, 0f);
@@ -223,7 +223,7 @@ public class DungeonBuilder : MonoBehaviour
                     }
                     break;
                 case SpawnKind.Reward:
-                    if (coinPrefab != null) Spawn(coinPrefab, pos + Vector3.up);   // zemin ustu 0.5; oyuncu kapsulunun ortasi ~1.0
+                    if (coinPrefab != null) Spawn(coinPrefab, pos + Vector3.up);   // floor top is 0.5; the middle of the player capsule is ~1.0
                     break;
                 case SpawnKind.Exit:
                     if (exitPrefab != null) Spawn(exitPrefab, pos);
@@ -231,7 +231,7 @@ public class DungeonBuilder : MonoBehaviour
 
                 case SpawnKind.Key:
                     if (keyPrefab == null) break;
-                    var k = Spawn(keyPrefab, pos + Vector3.up);          // oyuncu kapsülünün ortası
+                    var k = Spawn(keyPrefab, pos + Vector3.up);          // middle of the player capsule
                     var key = k.GetComponent<Key>();
                     if (key != null) key.keyId = s.KeyId;
                     break;
@@ -259,15 +259,15 @@ public class DungeonBuilder : MonoBehaviour
     public void Clear()
     {
         if (_root == null) return;
-        // Sıra önemli: önce hiyerarşiden kopar (NavMeshSurface "Children" topluyor),
-        // sonra kapat, sonra yok et. Böylece bu frame'deki bake eski geometriyi görmez.
+        // Order matters: detach first (NavMeshSurface collects "Children"), then disable,
+        // then destroy. That way this frame's bake does not see the old geometry.
         _root.SetParent(null);
         _root.gameObject.SetActive(false);
         Destroy(_root.gameObject);
         _root = null;
     }
 
-    // Oda grafı: Start yeşil, Boss kırmızı, Treasure sarı; kenarlar = MST + döngüler
+    // Room graph: Start green, Boss red, Treasure yellow; edges = MST + loops
     void OnDrawGizmos()
     {
         if (!drawGraphGizmos || Current == null) return;

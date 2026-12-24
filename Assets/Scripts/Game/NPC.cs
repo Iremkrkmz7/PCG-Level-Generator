@@ -3,7 +3,7 @@ using UnityEngine.AI;
 
 public enum NPCState { Idle, Chase, Attack, Returning }
 
-/// <summary>Mevcut FSM; yalnızca hata düzeltmeleri yapıldı (bkz. DEĞİŞTİ yorumları).</summary>
+/// <summary>Enemy state machine: idle, chase, attack. It guards its own room.</summary>
 public class NPC : MonoBehaviour
 {
     public NPCState currentState = NPCState.Idle;
@@ -21,7 +21,7 @@ public class NPC : MonoBehaviour
     public Vector2 guardMin, guardMax;
     [Tooltip("If off, the old behaviour: chases the player everywhere")]
     public bool guardsRoom;
-    // DEĞİŞTİ: 0.5 iki NavMeshAgent yarıçapı (0.5+0.5) yüzünden pratikte hiç tetiklenmiyordu
+    // 0.5 almost never triggered, because of the radii of the two NavMeshAgents (0.5+0.5)
     public float attackRange = 1.2f;
 
     [Tooltip("Kills after this many seconds within touch range, not instantly")]
@@ -32,7 +32,7 @@ public class NPC : MonoBehaviour
     void Start()
     {
         agent = GetComponent<NavMeshAgent>();
-        // DEĞİŞTİ: prefab yanlış kurulduysa her frame NullReference yerine tek net hata
+        // If the prefab is set up wrong: one clear error instead of a NullReference every frame
         if (agent == null)
         {
             Debug.LogError("[PCG] The NPC prefab has no NavMeshAgent component.", this);
@@ -41,17 +41,17 @@ public class NPC : MonoBehaviour
         }
         var p = GameObject.FindGameObjectWithTag("Player");
         if (p != null) player = p.transform;
-        // DEĞİŞTİ: null kontrolü
+        // null check
         if (gameOverText != null) gameOverText.SetActive(false);
         agent.isStopped = true;
         if (home == Vector3.zero) home = transform.position;
     }
 
     /// <summary>
-    /// Düşmanı kendi odasının bekçisi yapar. Yerleştirme zaten oda bazlı
-    /// (her odanın derinliğine göre bütçesi var) ama FSM bunu bilmiyordu:
-    /// menzile giren oyuncuyu haritanın öbür ucuna kadar kovalayıp orada
-    /// kalıyordu, düşmanlar zamanla oyuncunun üstünde birikiyordu.
+    /// Makes the enemy guard its own room. Placement was already per room (each has a
+    /// budget based on its depth), but the FSM did not know that: it chased a player who
+    /// came into range to the far end of the map and stayed there, so enemies
+    /// piled up on the player over time.
     /// </summary>
     public void SetGuardArea(Vector3 spawn, Vector2 min, Vector2 max, float margin)
     {
@@ -66,8 +66,8 @@ public class NPC : MonoBehaviour
         if (player == null) return;
         float distance = Vector3.Distance(transform.position, player.position);
 
-        // Temas aninda oldurmek yerine sayac: oyuncunun kacacak penceresi olsun.
-        // Menzilden cikinca sayac sifirlanir, yani kacmak gercekten ise yarar.
+        // A timer instead of killing on contact, to give the player a moment to escape.
+        // It resets when the player leaves the range, so running away really helps.
         if (distance <= attackRange) inRangeFor += Time.deltaTime;
         else inRangeFor = 0f;
         NPCState next = EvaluateState(distance);
@@ -77,21 +77,21 @@ public class NPC : MonoBehaviour
 
     NPCState EvaluateState(float distance)
     {
-        // Temas her durumda yakalar: eve dönerken üstüne gelirsen de ölürsün
+        // Contact always catches: you also die if you walk into it on its way home
         if (distance <= attackRange && inRangeFor >= attackDelay) return NPCState.Attack;
 
         if (distance <= detectionRange && PlayerInGuardArea()) return NPCState.Chase;
 
-        // Kovalamıyorsa yerinde kalmasın, nöbet yerine dönsün
+        // When not chasing, go back to the guard post instead of standing still
         if (Vector3.SqrMagnitude(transform.position - home) > 0.09f) return NPCState.Returning;
 
         return NPCState.Idle;
     }
 
-    /// <summary>Oyuncu bu düşmanın sorumlu olduğu alanda mı (oda + pay).</summary>
+    /// <summary>Is the player in the area this enemy is responsible for (room + padding)?</summary>
     bool PlayerInGuardArea()
     {
-        if (!guardsRoom) return true;          // alan tanımlı değilse eski davranış
+        if (!guardsRoom) return true;          // with no area set, behave as before
         Vector3 p = player.position;
         return p.x >= guardMin.x && p.x <= guardMax.x
             && p.z >= guardMin.y && p.z <= guardMax.y;
@@ -104,7 +104,7 @@ public class NPC : MonoBehaviour
         {
             case NPCState.Idle:
                 agent.isStopped = true;
-                agent.ResetPath();            // eski hedef kalmasın
+                agent.ResetPath();            // drop the old target
                 break;
             case NPCState.Chase:
                 agent.isStopped = false;

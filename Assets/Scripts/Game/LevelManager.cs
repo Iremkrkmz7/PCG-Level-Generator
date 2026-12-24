@@ -2,8 +2,8 @@ using PCG.Core;
 using UnityEngine;
 
 /// <summary>
-/// Eski LevelGenerator'ın ilerleme kısmı. Sabit LevelData[] yerine
-/// seviye arttıkça config'i büyüten/zorlaştıran bir eğri kullanır.
+/// The progression part of the old LevelGenerator. Instead of a fixed LevelData[],
+/// a curve makes the config larger and harder as the level rises.
 /// </summary>
 public class LevelManager : MonoBehaviour
 {
@@ -27,19 +27,19 @@ public class LevelManager : MonoBehaviour
     public ulong RunSeed { get; private set; }
     public int CoinsCollected { get; private set; }
 
-    /// <summary>Kaydırıcılarla istenen harita; null ise normal 4 seviyelik oyun oynanıyor.</summary>
+    /// <summary>The map requested with the sliders; null means the normal 4 level game.</summary>
     public GenerationTarget Custom { get; private set; }
 
-    /// <summary>Oynanan harita aramayla bulunduysa sonucu (istenen / ölçülen zorluk), değilse null.</summary>
+    /// <summary>Result of the search that found this map (requested / measured difficulty), or null.</summary>
     public SearchResult Found { get; private set; }
-    /// <summary>Arka planda harita aranıyor; oyun bu sırada duruyor.</summary>
+    /// <summary>A map is being searched for in the background; the game is paused meanwhile.</summary>
     public bool Searching { get; private set; }
-    /// <summary>Aramada şu an denenen aday (1'den başlar).</summary>
+    /// <summary>The candidate being tried now (starting from 1).</summary>
     public int SearchTried { get { return searchTried; } }
 
-    private volatile int searchTried, searchId;     // searchId değişince süren arama kendini bırakır
+    private volatile int searchTried, searchId;     // a running search gives up when searchId changes
 
-    // Toplanan anahtarlar. Her level'da sıfırlanır: yeni harita, yeni kilitler.
+    // Keys picked up. Reset on every level: new map, new locks.
     private readonly System.Collections.Generic.HashSet<int> keys =
         new System.Collections.Generic.HashSet<int>();
 
@@ -60,9 +60,9 @@ public class LevelManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Seed metnini sayıya çevirir. Boş = zamana dayalı rastgele.
-    /// Sayı yazılmışsa doğrudan seed olarak kullanılır; böylece panelde görünen
-    /// run seed'i kutuya geri yazınca aynı koşu tekrar üretilebilir. Metin ise hash'lenir.
+    /// Turns the seed text into a number. Empty = random, based on the time.
+    /// A number is used directly as the seed, so typing the run seed shown in the panel
+    /// back into the box repeats the same run. Text is hashed.
     /// </summary>
     static ulong SeedFrom(string text)
     {
@@ -74,9 +74,9 @@ public class LevelManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Debug UI: kutuya yazılan seed'i uygular ve koşuyu BAŞTAN üretir.
-    /// Seed run seed'idir, her level onun bir forku; aynı seed'in aynı haritayı
-    /// vermesi için aynı level'dan başlamak şart.
+    /// Debug UI: applies the seed in the box and starts the run FROM THE BEGINNING.
+    /// It is the run seed and each level is a fork of it; to get the same map from the
+    /// same seed, the run must start from the same level.
     /// </summary>
     public void ApplySeed(string text)
     {
@@ -86,7 +86,7 @@ public class LevelManager : MonoBehaviour
         StartLevel(0);
     }
 
-    /// <summary>Debug UI: rastgele yeni run seed ile koşuyu baştan üretir.</summary>
+    /// <summary>Debug UI: starts the run again with a new random run seed.</summary>
     public void NewRandomSeed()
     {
         seedText = "";
@@ -96,9 +96,9 @@ public class LevelManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Debug UI: kaydırıcılardaki isteğe göre harita üretir. newMap false ise seed aynı kalır,
-    /// yani yalnızca değiştirilen ayarın etkisi görülür. Çıkışa varınca aynı ayarla yeni harita
-    /// gelir; seed düğmeleri normal oyuna döndürür.
+    /// Debug UI: generates a map from the sliders. If newMap is false the seed stays the same,
+    /// so only the effect of the changed setting shows. Reaching the exit gives a new map with
+    /// the same settings; the seed buttons return to the normal game.
     /// </summary>
     public void BuildCustom(GenerationTarget target, bool newMap)
     {
@@ -107,8 +107,8 @@ public class LevelManager : MonoBehaviour
         StartLevel(newMap ? 0 : CurrentLevel);
     }
 
-    // Debug tuşları: Time.timeScale = 0 iken de çalışır (Update ölçeklenmez),
-    // yani Game Over ekranında da sonraki level'a geçebilirsin.
+    // Debug keys: they also work while Time.timeScale = 0 (Update is not scaled),
+    // so you can go to the next level from the Game Over screen too.
     void Update()
     {
         if (Input.GetKeyDown(nextLevelKey)) NextLevel();
@@ -120,7 +120,7 @@ public class LevelManager : MonoBehaviour
         StopSearch();
         Found = null;
         if (Custom == null && level >= levelCount) { Win(); return; }
-        // Her level'in seed'i run seed'inden türetilir => tüm koşu tekrarlanabilir
+        // Each level's seed is derived from the run seed => the whole run can be repeated
         Open(level, Custom != null ? baseConfig.ForTarget(Custom) : baseConfig.ForLevel(level), LevelSeed(level));
     }
 
@@ -131,9 +131,9 @@ public class LevelManager : MonoBehaviour
         CurrentLevel = level;
         Time.timeScale = 1f;
 
-        keys.Clear();                  // yeni level, yeni kilitler
+        keys.Clear();                  // new level, new locks
 
-        // Önceki level'dan kalan yazılar açık kalmasın (tuşla Game Over'dan çıkılabilsin)
+        // Hide texts left from the previous level (a key can take you out of Game Over)
         if (winText != null) winText.SetActive(false);
         if (builder != null && builder.gameOverText != null) builder.gameOverText.SetActive(false);
 
@@ -141,8 +141,8 @@ public class LevelManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Debug UI: birçok aday harita üretip bota oynatır, ölçülen zorluğu isteğe en yakın olanı
-    /// açar (DifficultySearch). Çıkışa varınca aynı istekle yenisi aranır.
+    /// Debug UI: generates many candidates, has bots play them, and opens the one whose measured
+    /// difficulty is closest to the request (DifficultySearch). At the exit it searches again.
     /// </summary>
     public void FindCustom(GenerationTarget target)
     {
@@ -159,13 +159,13 @@ public class LevelManager : MonoBehaviour
         ulong seed = LevelSeed(level);
         Searching = true;
         searchTried = 0;
-        Time.timeScale = 0f;            // beklerken yakalanmasın
+        Time.timeScale = 0f;            // do not get caught while waiting
 
-        // Core Unity'ye dokunmuyor, bu yüzden ayrı iş parçacığında çalışabiliyor: ekran donmuyor
+        // Core does not touch Unity, so it can run on another thread and the screen does not freeze
         var task = System.Threading.Tasks.Task.Run(() =>
             DifficultySearch.Find(baseConfig, target, seed, i => { if (id == searchId) searchTried = i + 1; return id == searchId; }));
         while (!task.IsCompleted) yield return null;
-        if (id != searchId) yield break;                // bu arada başka bir harita istendi
+        if (id != searchId) yield break;                // another map was requested meanwhile
 
         Searching = false;
         Time.timeScale = 1f;
@@ -178,7 +178,7 @@ public class LevelManager : MonoBehaviour
 
     void StopSearch() { searchId++; Searching = false; }
 
-    void OnDestroy() { searchId++; }    // oyun kapanınca arka plandaki arama da bitsin
+    void OnDestroy() { searchId++; }    // end the background search when the game closes
 
     void NextLevel()
     {
@@ -191,7 +191,7 @@ public class LevelManager : MonoBehaviour
 
     public void ExitReached() { NextLevel(); }
 
-    /// <summary>Aynı seed, aynı harita.</summary>
+    /// <summary>Same seed, same map.</summary>
     public void RestartLevel()
     {
         if (Searching) return;

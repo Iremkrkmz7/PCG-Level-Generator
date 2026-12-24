@@ -1,6 +1,6 @@
 using UnityEngine;
 
-/// <summary>Boss odasındaki çıkış. Collider'da "Is Trigger" açık olmalı.</summary>
+/// <summary>Exit in the boss room. "Is Trigger" must be on in its Collider.</summary>
 public class Exit : MonoBehaviour
 {
     void OnTriggerEnter(Collider other)

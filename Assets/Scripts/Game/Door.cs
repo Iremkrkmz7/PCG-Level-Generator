@@ -2,11 +2,11 @@ using UnityEngine;
 using UnityEngine.AI;
 
 /// <summary>
-/// Koridoru kesen kilitli kapı. Doğru anahtar toplanana kadar kapalı: görseli
-/// durur ve <see cref="NavMeshObstacle"/> carve ile NavMesh'i oyar, yani oyuncu
-/// gerçekten geçemez — sadece görsel bir engel değil.
+/// Locked door across a corridor. Closed until the right key is picked up: its visual
+/// stays and <see cref="NavMeshObstacle"/> carves the NavMesh, so the player really
+/// cannot get through. It is not just a visual barrier.
 ///
-/// Anahtar alınınca açılır: görsel kapanır, oyma kalkar, NavMesh yolu geri gelir.
+/// Opens when the key is taken: the visual goes, carving stops, the NavMesh path returns.
 /// </summary>
 public class Door : MonoBehaviour
 {
@@ -18,7 +18,7 @@ public class Door : MonoBehaviour
 
     private NavMeshObstacle obstacle;
     private bool open;
-    private GameObject model;      // DungeonDresser'ın taktığı kapı modeli
+    private GameObject model;      // door model attached by DungeonDresser
 
     void Awake()
     {
@@ -27,7 +27,7 @@ public class Door : MonoBehaviour
         Apply(false);
     }
 
-    /// <summary>Kapalıyken görünen ek gövde (tema modeli); kapı açılınca o da kaybolur.</summary>
+    /// <summary>Extra body shown while closed (theme model); it disappears too when the door opens.</summary>
     public void AddClosedVisual(GameObject closedModel)
     {
         model = closedModel;
@@ -46,7 +46,7 @@ public class Door : MonoBehaviour
         if (visual != null) visual.SetActive(!isOpen);
         if (model != null) model.SetActive(!isOpen);
 
-        // carving kapalıyken açık: NavMesh'i oyar, yol kesilir
+        // carving is on while closed: it cuts the NavMesh and blocks the way
         if (obstacle != null) obstacle.enabled = !isOpen;
     }
 }

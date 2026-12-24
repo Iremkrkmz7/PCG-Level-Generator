@@ -4,15 +4,15 @@ using System.Diagnostics;
 namespace PCG.Core
 {
     /// <summary>
-    /// Aşamalı zindan üreticisi:
-    ///   1) PlaceRooms      – çakışmayan rastgele odalar
-    ///   2) ConnectRooms    – MST (Prim) + ekstra kenarlar (döngüler)
-    ///   3) Carve           – odaları ve L-koridorları grid'e işle
-    ///   4) AssignRoomTypes – BFS derinliği; Start / Boss / Treasure kuralları
-    ///   5) BuildWalls      – zemine komşu boş hücreler duvar olur
-    ///   6) Populate        – derinliğe göre düşman bütçesi, ödüller, çıkış
-    ///   7) Validate        – erişilebilirlik ve kural kontrolleri
-    /// Geçersiz harita çıkarsa aynı seed'den türetilmiş yeni bir denemeyle tekrar dener.
+    /// Dungeon generator that works in stages:
+    ///   1) PlaceRooms      - random rooms that do not overlap
+    ///   2) ConnectRooms    - MST (Prim) + extra edges (loops)
+    ///   3) Carve           - write rooms and A* corridors to the grid
+    ///   4) AssignRoomTypes - BFS depth; Start / Boss / Treasure rules
+    ///   5) BuildWalls      - empty cells next to floor become walls
+    ///   6) Populate        - enemy budget by depth, rewards, exit
+    ///   7) Validate        - reachability and rule checks
+    /// If the map is invalid, it tries again with a new attempt derived from the same seed.
     /// </summary>
     public class DungeonGenerator
     {
@@ -46,7 +46,7 @@ namespace PCG.Core
             last.Metrics = DungeonAnalyzer.Compute(last);
             last.Metrics.Attempts = _cfg.MaxGenerationRetries;
             last.Metrics.GenerationMs = sw.Elapsed.TotalMilliseconds;
-            return last; // Validation.IsValid == false; çağıran taraf karar verir
+            return last; // Validation.IsValid == false; the caller decides what to do
         }
 
         private Dungeon GenerateOnce(ulong seed, Rng rng)
@@ -59,13 +59,13 @@ namespace PCG.Core
             if (d.Rooms.Count < 2) return d;
             PickShapes(d, rng.Fork("shapes"));
 
-            // Odalar burada kazılıyor (koridorlardan önce) ki 1. adımın anlık görüntüsünde
-            // gerçek oda zeminleri olsun. Bölge görselleştirmesi ancak böyle anlam kazanıyor:
-            // 12 ayrı bölge -> koridorlar açılınca 1 bölge.
+            // Rooms are carved here, before corridors, so that the snapshot of step 1 has real
+            // room floors. Only then does the region view make sense:
+            // 12 separate regions -> 1 region once the corridors are open.
             CarveRooms(d);
             Capture(d, "1. Rooms");
 
-            ConnectRooms(d, rng.Fork("edges"));          // içinde Delaunay/MST/Döngü yakalanıyor
+            ConnectRooms(d, rng.Fork("edges"));          // Delaunay/MST/loop steps are captured inside
             Carve(d, rng.Fork("carve"));
             Capture(d, "5. Corridors (A*)");
 
@@ -81,29 +81,29 @@ namespace PCG.Core
         }
 
         /// <summary>
-        /// Aşama 2 yolu: önce görev grafı, sonra yerleşim. Classic'ten farkı ilk iki
-        /// adım — odalar grafın şekline göre konuyor ve koridorlar yalnızca graf
-        /// kenarları boyunca açılıyor. Delaunay ve MST burada hiç çalışmıyor:
-        /// bağlantıyı yapı belirliyor, uzay değil.
-        /// Fork adları Classic ile aynı; yalnızca "mission" eklendi.
+        /// The mission graph way: graph first, layout second. Only the first two steps differ from
+        /// Classic: rooms are placed to fit the graph, and corridors are carved only along its
+        /// edges. Delaunay and MST are not used here:
+        /// structure decides the connections, not space.
+        /// Fork names are the same as in Classic; only "mission" was added.
         /// </summary>
         private Dungeon GenerateFromMission(Dungeon d, Rng rng)
         {
             d.Mission = MissionGraphBuilder.Build(_cfg.Mission, rng.Fork("mission"));
             if (!MissionLayout.Place(d, d.Mission, _cfg, rng.Fork("rooms"))) return d;
 
-            // Tipler graftan belli; şekil seçimi tipe bağlı olduğu için kazımadan
-            // ÖNCE işaretleniyor. Derinlik ve zorluk sonra, kenarlar kurulunca.
+            // Types are known from the graph. Shape depends on type, so types are marked
+            // BEFORE carving. Depth and difficulty come later, once the edges exist.
             TagTypesFromMission(d);
             PickShapes(d, rng.Fork("shapes"));
             CarveRooms(d);
             Capture(d, "1. Rooms (graph layout)");
 
-            // Kenarlar doğrudan graftan: graf kenarı olmayan odalar arasında koridor yok
+            // Edges come straight from the graph: no corridor between rooms without a graph edge
             var used = new HashSet<long>();
             foreach (MissionEdge e in d.Mission.Edges)
             {
-                if (used.Contains(Key(e.From, e.To))) continue;      // aynı çift iki kez bağlanmasın
+                if (used.Contains(Key(e.From, e.To))) continue;      // do not connect the same pair twice
                 AddEdge(d, new Edge(e.From, e.To,
                         Manhattan(d.Rooms[e.From].Center, d.Rooms[e.To].Center)), used);
             }
@@ -111,9 +111,9 @@ namespace PCG.Core
 
             CarveMissionCorridors(d);
 
-            // Anahtar kapıyla AYNI adımda konsun. Önce kapı 3. adımda, anahtar 6. adımda
-            // çıkıyordu; aradaki adımlarda "kapı var ama anahtar yok" görünüyor ve
-            // haritanın çözülemez olduğu izlenimi veriyordu.
+            // Place the key in the SAME step as the door. The door used to appear in step 3 and the
+            // key in step 6, so the steps between showed a door without a key and the map
+            // looked unsolvable.
             PlaceKeys(d);
             Capture(d, "3. Corridors (A*), door and key");
 
@@ -129,8 +129,8 @@ namespace PCG.Core
         }
 
         /// <summary>
-        /// Koridorları açar; kilitli graf kenarlarının üstüne kapı koyar. Kapı,
-        /// yolun ortasındaki bir koridor hücresine konur — oda içine denk gelmesin.
+        /// Carves corridors, then puts doors on the locked graph edges. A door goes on a
+        /// corridor cell, never inside a room.
         /// </summary>
         private void CarveMissionCorridors(Dungeon d)
         {
@@ -147,18 +147,18 @@ namespace PCG.Core
             var pathfinder = new CorridorPathfinder(d, _cfg, roomAt);
             pathfinder.SeparateZones(LockZones(d));
 
-            // Önce her bölgenin kendi koridorları, sonra bölgeleri bağlayan kilitli olanlar
+            // First each zone's own corridors, then the locked ones that join zones
             for (int pass = 0; pass < 2; pass++)
                 foreach (MissionEdge e in d.Mission.Edges)
                     if ((e.Kind == EdgeKind.Locked) == (pass == 1))
                         pathfinder.Carve(d.Rooms[e.From].Center, d.Rooms[e.To].Center, e.From, e.To);
 
-            // Kapılar ancak BÜTÜN koridorlar açıldıktan sonra: yolu gerçekten kesen
-            // hücre, koridorların nerede birleştiğine bağlı.
+            // Doors only after ALL corridors are carved: which cell really cuts the way
+            // depends on where corridors merge.
             PlaceDoors(d, roomAt);
         }
 
-        /// <summary>Her odanın bölgesi: varmak için gereken anahtarların bit maskesi.</summary>
+        /// <summary>Zone of each room: bit mask of the keys needed to get there.</summary>
         private static int[] LockZones(Dungeon d)
         {
             var zones = new int[d.Rooms.Count];
@@ -170,7 +170,7 @@ namespace PCG.Core
             return zones;
         }
 
-        /// <summary>Anahtar numarası -> o anahtarla açılan kenar sayısı.</summary>
+        /// <summary>Key number -> how many edges it opens.</summary>
         private static SortedDictionary<int, int> LockCounts(Dungeon d)
         {
             var counts = new SortedDictionary<int, int>();
@@ -184,7 +184,7 @@ namespace PCG.Core
             return counts;
         }
 
-        /// <summary>Diğer bütün anahtarlar elde olsa bile bu anahtar olmadan varılamayan odalar.</summary>
+        /// <summary>Rooms that cannot be reached without this key, even with all the others in hand.</summary>
         private static bool[] BeyondLock(Dungeon d, int key)
         {
             var others = new HashSet<int>(LockCounts(d).Keys);
@@ -195,8 +195,8 @@ namespace PCG.Core
         }
 
         /// <summary>
-        /// Her anahtar için: o anahtar olmadan graf üzerinde varılamayan odaları
-        /// haritada da ayırır. Ayrılamıyorsa kapı konmaz ve doğrulayıcı haritayı reddeder.
+        /// For each key: separates, on the map too, the rooms the graph says cannot be reached
+        /// without it. If that is not possible, no door is placed and the validator rejects the map.
         /// </summary>
         private static void PlaceDoors(Dungeon d, int[,] roomAt)
         {
@@ -215,7 +215,7 @@ namespace PCG.Core
             }
         }
 
-        /// <summary>Yalnızca tipleri işaretler; kazımadan önce şekil seçebilmek için ayrıldı.</summary>
+        /// <summary>Only marks the types; kept separate so shapes can be chosen before carving.</summary>
         private static void TagTypesFromMission(Dungeon d)
         {
             for (int i = 0; i < d.Rooms.Count && i < d.Mission.Nodes.Count; i++)
@@ -230,7 +230,7 @@ namespace PCG.Core
             }
         }
 
-        /// <summary>Oda tipleri graftan gelir; derinlik ve zorluk yine BFS ile hesaplanır.</summary>
+        /// <summary>Room types come from the graph; depth and difficulty still come from BFS.</summary>
         private void AssignTypesFromMission(Dungeon d)
         {
             TagTypesFromMission(d);
@@ -260,7 +260,7 @@ namespace PCG.Core
             }
         }
 
-        /// <summary>Anahtar düğümlerinin odasına anahtar spawn'ı koyar.</summary>
+        /// <summary>Puts a key spawn in the room of each key node.</summary>
         private static void PlaceKeys(Dungeon d)
         {
             for (int i = 0; i < d.Rooms.Count && i < d.Mission.Nodes.Count; i++)
@@ -276,8 +276,8 @@ namespace PCG.Core
         }
 
         /// <summary>
-        /// Pipeline'ın o anki halini saklar. CaptureSteps kapalıysa tek bir bool
-        /// kontrolü dışında hiçbir şey yapmaz — toplu testler yavaşlamasın.
+        /// Stores the current state of the pipeline. With CaptureSteps off it does nothing
+        /// beyond one bool check, so batch tests are not slowed down.
         /// </summary>
         private void Capture(Dungeon d, string name)
         {
@@ -285,14 +285,14 @@ namespace PCG.Core
             d.Steps.Add(d.Snapshot(name));
         }
 
-        // ---------- 1) Oda yerleştirme ----------
+        // ---------- 1) Room placement ----------
         private void PlaceRooms(Dungeon d, Rng rng)
         {
             for (int i = 0; i < _cfg.RoomAttempts && d.Rooms.Count < _cfg.MaxRooms; i++)
             {
                 int w = rng.Range(_cfg.MinRoomSize, _cfg.MaxRoomSize + 1);
                 int h = rng.Range(_cfg.MinRoomSize, _cfg.MaxRoomSize + 1);
-                // kenarlarda duvar için 1 hücre boşluk bırak
+                // leave 1 cell at the edges for walls
                 int x = rng.Range(1, d.Width - w - 1);
                 int y = rng.Range(1, d.Height - h - 1);
                 var r = new Room { X = x, Y = y, W = w, H = h };
@@ -307,27 +307,27 @@ namespace PCG.Core
             }
         }
 
-        // ---------- 2) Bağlantı: Delaunay adayları -> MST + döngüler ----------
+        // ---------- 2) Connections: Delaunay candidates -> MST + loops ----------
         private void ConnectRooms(Dungeon d, Rng rng)
         {
             int n = d.Rooms.Count;
 
-            // Adaylar Delaunay'den: her oda yalnızca uzaysal komşularıyla eşleşir.
-            // Tam graf kullanılınca MST bazen haritayı boydan boya geçen koridorlar seçiyordu.
+            // Candidates come from Delaunay: each room is paired only with its spatial neighbours.
+            // With the complete graph, the MST sometimes chose corridors right across the map.
             var centers = new List<Cell>(n);
             for (int i = 0; i < n; i++) centers.Add(d.Rooms[i].Center);
 
             var all = Delaunay.Edges(centers);
 
-            // Yedek: 3'ten az oda ya da tüm merkezler aynı doğruda ise üçgen oluşmaz.
-            // Bağlantısız harita üretmektense tam grafa düşeriz (doğrulayıcı zaten
-            // erişilebilirliği şart koşuyor).
+            // Fallback: with fewer than 3 rooms, or all centres on one line, there are no triangles.
+            // The complete graph is better than a disconnected map (the validator requires
+            // everything to be reachable anyway).
             if (all.Count == 0) all = CompleteGraph(d, n);
 
             d.CandidateEdges.AddRange(all);
             Capture(d, "2. Delaunay candidates");
 
-            // Prim: her adımda ağaca en kısa kenarla yeni oda ekle
+            // Prim: at each step, add the new room with the shortest edge to the tree
             var inTree = new bool[n];
             inTree[0] = true;
             var used = new HashSet<long>();
@@ -341,8 +341,8 @@ namespace PCG.Core
                     if (best < 0 || e.Length < all[best].Length) best = i;
                 }
 
-                // Delaunay bağlı bir graf olduğu için normalde buraya düşülmez;
-                // sayısal uç durumda ağaç yarım kalmasın diye tam grafa geçeriz.
+                // Delaunay is connected, so this is not normally reached; in a numerical edge case,
+                // switch to the complete graph so the tree is not left unfinished.
                 if (best < 0)
                 {
                     all = CompleteGraph(d, n);
@@ -360,8 +360,8 @@ namespace PCG.Core
 
             Capture(d, "3. MST");
 
-            // Döngüler: MST'ye girmemiş Delaunay kenarlarından bazıları geri eklenir.
-            // Adaylar zaten yerel olduğu için eski "çok uzun kenarı atla" filtresi gereksiz.
+            // Loops: some Delaunay edges that are not in the MST are added back.
+            // Candidates are already local, so the old "skip very long edges" filter is not needed.
             var rest = new List<Edge>();
             foreach (var e in all) if (!used.Contains(Key(e.A, e.B))) rest.Add(e);
             rest.Sort(delegate (Edge x, Edge y)
@@ -382,7 +382,7 @@ namespace PCG.Core
             Capture(d, "4. Loop edges");
         }
 
-        /// <summary>Delaunay kullanılamadığında yedek aday kümesi: bütün oda çiftleri.</summary>
+        /// <summary>Fallback candidates when Delaunay cannot be used: every pair of rooms.</summary>
         private static List<Edge> CompleteGraph(Dungeon d, int n)
         {
             var all = new List<Edge>();
@@ -402,7 +402,7 @@ namespace PCG.Core
             d.Rooms[e.B].Neighbors.Add(e.A);
         }
 
-        /// <summary>Oda dikdörtgenlerini grid'e zemin olarak işler. Koridorlardan önce çalışır.</summary>
+        /// <summary>Writes the rooms to the grid as floor. Runs before corridors.</summary>
         private static void CarveRooms(Dungeon d)
         {
             foreach (var r in d.Rooms)
@@ -412,18 +412,18 @@ namespace PCG.Core
         }
 
         /// <summary>
-        /// Oda şekillerini seçer. Kazımadan önce çalışmalı; tip bilgisi varsa
-        /// (MissionGraph modunda graftan geliyor) ona göre, yoksa genel seçim.
+        /// Chooses room shapes. Must run before carving. Uses the room type if it is known
+        /// (it comes from the graph in MissionGraph mode), otherwise a general choice.
         /// </summary>
         private static void PickShapes(Dungeon d, Rng rng)
         {
             foreach (var r in d.Rooms) r.Shape = RoomShapes.Pick(r.Type, r.W, r.H, rng);
         }
 
-        // ---------- 3) Grid'e işleme ----------
+        // ---------- 3) Writing to the grid ----------
         private void Carve(Dungeon d, Rng rng)
         {
-            // Hangi hücre hangi odaya ait: A* "yabancı oda"yı ayırt edebilsin diye
+            // Which cell belongs to which room, so A* can tell "another room" apart
             var roomAt = new int[d.Width, d.Height];
             for (int x = 0; x < d.Width; x++)
                 for (int y = 0; y < d.Height; y++)
@@ -434,8 +434,8 @@ namespace PCG.Core
                     for (int y = r.Y; y < r.Y + r.H; y++)
                         if (r.IsFloorAt(x, y)) roomAt[x, y] = r.Id;
 
-            // Koridorlar A* ile açılır. Kenar sırası sabit olduğu için sonuç deterministik;
-            // sıra önemli çünkü her yol kendinden öncekileri yeniden kullanabiliyor.
+            // Corridors are carved with A*. The edge order is fixed, so the result is deterministic;
+            // order matters because each route can reuse the ones before it.
             var pathfinder = new CorridorPathfinder(d, _cfg, roomAt);
             foreach (var e in d.Edges)
                 pathfinder.Carve(d.Rooms[e.A].Center, d.Rooms[e.B].Center, e.A, e.B);
@@ -453,16 +453,16 @@ namespace PCG.Core
                 if (d.Tiles[x, y] == Tile.Empty) d.Tiles[x, y] = Tile.Corridor;
         }
 
-        // ---------- 4) Oda tipleri (kurallar) ----------
+        // ---------- 4) Room types (rules) ----------
         private void AssignRoomTypes(Dungeon d, Rng rng)
         {
-            // Kural: Start bir çıkmaz uç (derece 1) olsun ki geri dönüş hissi olmasın; yoksa rastgele.
+            // Rule: Start is a dead end (degree 1), so it does not feel like backtracking; otherwise random.
             var leaves = d.Rooms.FindAll(r => r.Neighbors.Count == 1);
             var start = leaves.Count > 0 ? leaves[rng.Range(0, leaves.Count)] : d.Rooms[rng.Range(0, d.Rooms.Count)];
             start.Type = RoomType.Start;
             d.StartRoomId = start.Id;
 
-            // BFS ile her odanın Start'a uzaklığı
+            // Distance of every room to Start, with BFS
             foreach (var r in d.Rooms) r.Depth = -1;
             var q = new Queue<int>();
             start.Depth = 0; q.Enqueue(start.Id);
@@ -481,21 +481,21 @@ namespace PCG.Core
             }
             foreach (var r in d.Rooms) r.Difficulty = maxDepth == 0 ? 0f : (float)r.Depth / maxDepth;
 
-            // Kural: Boss en derin oda
+            // Rule: Boss is the deepest room
             Room boss = null;
             foreach (var r in d.Rooms)
                 if (r != start && (boss == null || r.Depth > boss.Depth)) boss = r;
             boss.Type = RoomType.Boss;
             d.BossRoomId = boss.Id;
 
-            // Kural: Treasure odaları Start/Boss olmayan çıkmaz uçlar; derin olan önce
+            // Rule: Treasure rooms are dead ends other than Start/Boss; deeper ones first
             var candidates = d.Rooms.FindAll(r => r.Type == RoomType.Normal && r.Neighbors.Count == 1);
             candidates.Sort((a, b) => b.Depth != a.Depth ? b.Depth.CompareTo(a.Depth) : a.Id.CompareTo(b.Id));
             foreach (var r in candidates)
                 if (RoomRules.Allows(d, r, RoomType.Treasure, _cfg.RoomRules)) r.Type = RoomType.Treasure;
         }
 
-        // ---------- 5) Duvarlar ----------
+        // ---------- 5) Walls ----------
         private static void BuildWalls(Dungeon d)
         {
             for (int x = 0; x < d.Width; x++)
@@ -509,10 +509,10 @@ namespace PCG.Core
                 }
         }
 
-        // ---------- 6) Popülasyon ----------
-        // Buradaki (float) dönüşümleri gereksiz görünür ama şart: Unity'nin Mono'su float
-        // ara sonucu double tutuyor, .NET tutmuyor. Dönüşümsüz yazınca aynı seed'in
-        // 400 haritasından 87'si Unity içinde ve dışında farklı çıkıyordu.
+        // ---------- 6) Population ----------
+        // The (float) casts here look redundant but are required: Unity's Mono keeps the
+        // intermediate float result as double, .NET does not. Without them, 87 of 400 maps
+        // came out different inside and outside Unity for the same seed.
         private void Populate(Dungeon d, Rng rng)
         {
             var start = d.StartRoom.Center;
@@ -534,14 +534,14 @@ namespace PCG.Core
                         d.Spawns.Add(new SpawnPoint { Kind = SpawnKind.Reward, Cell = c, RoomId = r.Id, Tier = tier });
                 }
 
-                if (r.Type == RoomType.Start) continue;   // Kural: başlangıç odası güvenli
+                if (r.Type == RoomType.Start) continue;   // Rule: the start room is safe
 
                 float density = (float)(_cfg.EnemyBase + (float)(r.Difficulty * _cfg.EnemyPerDifficulty));
 
-                // Oda ne kadar küçükse o kadar az düşman: kaçacak yer kalsın
+                // The smaller the room, the fewer the enemies: leave space to escape
                 int cap = _cfg.CellsPerEnemy > 0 ? InteriorFloor(r) / _cfg.CellsPerEnemy : int.MaxValue;
 
-                // Oda bütçesiyle düşman "satın alınır": pahalı gelen odada sayı azalır
+                // Enemies are "bought" with the room budget: more expensive ones mean fewer of them
                 int money = (int)System.Math.Round((float)(density * _cfg.EnemyBudgetScale));
                 for (int i = 0; i < cap && money > 0; i++)
                 {
@@ -549,7 +549,7 @@ namespace PCG.Core
                     if (!TryRandomInterior(r, rng, taken, out c)) break;
 
                     int type = PickEnemy(money, r.Depth, Manhattan(c, start), rng);
-                    if (type < 0) continue;                       // bu hücreye uygun düşman yok
+                    if (type < 0) continue;                       // no enemy fits this cell
                     money -= System.Math.Max(1, _cfg.EnemyTypes[type].Cost);
                     d.Spawns.Add(new SpawnPoint { Kind = SpawnKind.Enemy, Cell = c, RoomId = r.Id, Tier = tier, TypeIndex = type });
                 }
@@ -557,8 +557,8 @@ namespace PCG.Core
         }
 
         /// <summary>
-        /// Paranın yettiği, bu derinlikte çıkabilen ve oyuncuyu doğduğu anda göremeyecek
-        /// kadar uzak tiplerden ağırlıklı rastgele seçer. Uygun tip yoksa -1.
+        /// Weighted random choice among types that are affordable, allowed at this depth, and far
+        /// enough away not to see the player on spawning. -1 if no type fits.
         /// </summary>
         private int PickEnemy(int money, int depth, int distanceToStart, Rng rng)
         {
@@ -580,12 +580,12 @@ namespace PCG.Core
 
         private bool CanBuy(EnemyType t, int money, int depth, int distanceToStart)
         {
-            // Daha uzağı gören tip Start'tan o kadar daha uzakta doğar (Manhattan = Öklid * √2, en kötü durum)
+            // A type that sees further spawns that much further from Start (Manhattan = Euclidean * √2, worst case)
             int minDistance = _cfg.MinEnemyDistanceFromStart + (int)System.Math.Ceiling((float)(t.DetectionBonus * 1.4143f));
             return t.Weight > 0f && t.Cost <= money && depth >= t.MinDepth && distanceToStart >= minDistance;
         }
 
-        /// <summary>Odanın kenara yapışık olmayan zemin hücreleri; şeklin kesik kısmı sayılmaz.</summary>
+        /// <summary>Floor cells of the room not touching its edge; the parts cut out by the shape do not count.</summary>
         private static int InteriorFloor(Room r)
         {
             int n = 0;
@@ -595,14 +595,14 @@ namespace PCG.Core
             return n;
         }
 
-        /// <summary>Oda içinde, kenara yapışık olmayan, boş bir hücre seçer.</summary>
+        /// <summary>Picks an empty cell inside the room that does not touch its edge.</summary>
         private static bool TryRandomInterior(Room r, Rng rng, HashSet<long> taken, out Cell cell)
         {
             for (int t = 0; t < 20; t++)
             {
                 int x = rng.Range(r.X + 1, r.X + r.W - 1);
                 int y = rng.Range(r.Y + 1, r.Y + r.H - 1);
-                if (!r.IsFloorAt(x, y)) continue;                 // şekil deliği: spawn konamaz
+                if (!r.IsFloorAt(x, y)) continue;                 // hole in the shape: nothing can spawn here
                 if (taken.Add(Key(x, y))) { cell = new Cell(x, y); return true; }
             }
             cell = default(Cell);

@@ -3,13 +3,13 @@ using System.Collections.Generic;
 
 namespace PCG.Core
 {
-    /// <summary>Botun bir düşman hakkında bildiği: nerede, ne kadar görüyor, hangi alanı bekliyor (hücre birimi).</summary>
+    /// <summary>What the bot knows about an enemy: where it is, how far it sees, which area it guards (in cells).</summary>
     public struct Threat
     {
         public double X, Y, Sight;
         public double MinX, MinY, MaxX, MaxY;
 
-        /// <summary>Verilen odanın bekçisi: oda dikdörtgeni + pay (NPC.SetGuardArea ile aynı).</summary>
+        /// <summary>Guard of the given room: room rectangle plus padding (same as NPC.SetGuardArea).</summary>
         public static Threat Guarding(Room r, double sight, double margin)
         {
             return new Threat
@@ -20,14 +20,14 @@ namespace PCG.Core
             };
         }
 
-        /// <summary>Nokta, düşmanın beklediği alanda mı.</summary>
+        /// <summary>Is the point inside the area this enemy guards?</summary>
         public bool Guards(double x, double y) { return x >= MinX && x <= MaxX && y >= MinY && y <= MaxY; }
     }
 
     /// <summary>
-    /// Botun karar kısmı: "şimdi nereye, hangi yoldan?". Hem BotSimulator (Unity'siz
-    /// simülasyon) hem BotPlayer (oyun içi) bunu kullanır; ikisi arasındaki fark yalnızca
-    /// hareket ve fiziktir, karar değil.
+    /// The bot's decisions: "where next, and by which route?". Used by both BotSimulator
+    /// (simulation without Unity) and BotPlayer (in the game), so the two differ only in
+    /// movement and physics, not in decisions.
     /// </summary>
     public sealed class BotBrain
     {
@@ -37,11 +37,11 @@ namespace PCG.Core
         private readonly Dungeon _d;
         private readonly float _dangerCost;
         private readonly int _w, _h;
-        private readonly bool[] _open;                  // şu an geçilebilir hücreler (kilitli kapı kapalı)
+        private readonly bool[] _open;                  // cells that can be walked right now (locked doors are closed)
         private readonly int[] _danger;
-        private long[] _heap = new long[256];           // üst 32 bit maliyet, alt 32 bit hücre
+        private long[] _heap = new long[256];           // upper 32 bits cost, lower 32 bits cell
         private int _heapCount;
-        private readonly Dictionary<int, int> _keys = new Dictionary<int, int>();   // hücre -> anahtar
+        private readonly Dictionary<int, int> _keys = new Dictionary<int, int>();   // cell -> key
 
         public BotBrain(Dungeon d, float dangerCost)
         {
@@ -58,14 +58,14 @@ namespace PCG.Core
             }
         }
 
-        /// <summary>Bu hücrede anahtar varsa alır ve kapılarını açar.</summary>
+        /// <summary>Picks up the key in this cell, if any, and opens its doors.</summary>
         public bool TakeKeyAt(Cell cell)
         {
             int id;
             return _keys.TryGetValue(Id(cell.X, cell.Y), out id) && TakeKey(id);
         }
 
-        /// <summary>Anahtar alındı: kapıları açık say, anahtarı hedef olmaktan çıkar. Zaten alınmışsa false.</summary>
+        /// <summary>Key taken: treat its doors as open and stop targeting it. False if it was already taken.</summary>
         public bool TakeKey(int keyId)
         {
             int cell = -1;
@@ -77,7 +77,7 @@ namespace PCG.Core
             return true;
         }
 
-        /// <summary>Çıkışa yol varsa oraya, yoksa en ucuz anahtara giden yolu kurar (from hariç).</summary>
+        /// <summary>Builds the path to the exit if there is one, otherwise to the cheapest key (without from).</summary>
         public bool Plan(Cell from, List<Threat> threats, List<Cell> route)
         {
             route.Clear();
@@ -91,7 +91,7 @@ namespace PCG.Core
                     if (cost[cell] < Far && (goal < 0 || cost[cell] < cost[goal] || (cost[cell] == cost[goal] && cell < goal))) goal = cell;
             if (goal < 0 || goal == start) return false;
 
-            // Hedeften geriye: maliyeti tam olarak açıklayan komşuyu izle
+            // Back from the target: follow the neighbour that explains the cost exactly
             for (int c = goal; c != start;)
             {
                 route.Add(new Cell(c % _w, c / _w));
@@ -107,7 +107,7 @@ namespace PCG.Core
             return true;
         }
 
-        /// <summary>Alanda (Field) hedefe bir adım yaklaştıran komşu; hedefe bitişikse false.</summary>
+        /// <summary>The neighbour one step closer to the target in the field; false if already next to it.</summary>
         internal bool Downhill(int[] field, Cell from, out Cell next)
         {
             int here = Id(from.X, from.Y), best = -1;
@@ -122,7 +122,7 @@ namespace PCG.Core
             return true;
         }
 
-        /// <summary>Düşmanın şu an görebileceği hücreler pahalı; yaklaştıkça daha pahalı.</summary>
+        /// <summary>Cells an enemy could see right now cost more, and more still when closer to it.</summary>
         private void MarkDanger(List<Threat> threats)
         {
             Array.Clear(_danger, 0, _danger.Length);
@@ -140,7 +140,7 @@ namespace PCG.Core
             }
         }
 
-        /// <summary>Bir hücreden her yere en ucuz maliyet (Dijkstra, 8 yön). Ulaşılamayan = Far.</summary>
+        /// <summary>Cheapest cost from one cell to everywhere (Dijkstra, 8 directions). Unreachable = Far.</summary>
         internal int[] Field(Cell from, bool withDanger)
         {
             var cost = new int[_w * _h];
@@ -152,7 +152,7 @@ namespace PCG.Core
             {
                 long top = Pop();
                 int c = (int)(top & 0xFFFFFFFF);
-                if ((int)(top >> 32) != cost[c]) continue;          // sonradan daha ucuzu bulunmuş, eski kayıt
+                if ((int)(top >> 32) != cost[c]) continue;          // stale entry: a cheaper one was found later
                 for (int i = 0; i < 8; i++)
                 {
                     int n = Neighbor(c, i);
@@ -166,7 +166,7 @@ namespace PCG.Core
             return cost;
         }
 
-        // İkili yığın. SortedSet her eklemede bellek ayırıyordu; maliyetler aynı olduğu için kararlar değişmez.
+        // Binary heap. SortedSet allocated on every insert; the costs are the same, so decisions do not change.
         private void Push(long item)
         {
             if (_heapCount == _heap.Length) Array.Resize(ref _heap, _heap.Length * 2);
@@ -190,7 +190,7 @@ namespace PCG.Core
             return top;
         }
 
-        /// <summary>i. yöndeki açık komşu, yoksa -1. Çapraz geçiş köşe kesemez.</summary>
+        /// <summary>The open neighbour in direction i, or -1. Diagonal moves cannot cut corners.</summary>
         private int Neighbor(int cell, int i)
         {
             int x = cell % _w + Dx[i], y = cell / _w + Dy[i];

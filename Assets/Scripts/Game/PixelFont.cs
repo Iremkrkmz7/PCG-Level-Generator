@@ -1,17 +1,17 @@
 using System.Collections.Generic;
 
 /// <summary>
-/// Dışa aktarılan PNG'lere başlık ve açıklama yazmak için 5x7 piksel font.
+/// 5x7 pixel font for titles and captions in exported PNGs.
 ///
-/// Neden kendi fontumuz: görseller Texture2D üzerine piksel piksel çiziliyor,
-/// Unity'nin TextMesh/UI yazısı oraya giremez. Dışarıdan font dosyası bağımlılığı
-/// da istemiyoruz — galeri PNG'si her makinede aynı çıkmalı.
+/// Why our own font: images are drawn pixel by pixel on a Texture2D, where Unity's
+/// TextMesh/UI text cannot go. We also do not want to depend on a font file:
+/// the gallery PNG must look the same on every computer.
 ///
-/// UnityEngine'e bağımlı değil: nokta basma işini çağıran veriyor. Böylece hem
-/// Editor dışa aktarımı hem Unity'siz test aynı kodu kullanabiliyor.
+/// Does not depend on UnityEngine: the caller plots the dots. So both the editor export
+/// and tests without Unity can use the same code.
 ///
-/// Yalnızca büyük harf, rakam ve birkaç işaret var; Türkçe'ye özgü harfler yok
-/// (başlıklarda ASCII karşılıkları kullanılıyor: DONGU, KRITIK YOL gibi).
+/// Has only capital letters, digits and a few symbols. Accented letters are
+/// not included.
 /// </summary>
 public static class PixelFont
 {
@@ -71,7 +71,7 @@ public static class PixelFont
         { ')', new[] { ".##..", "...#.", "....#", "....#", "....#", "...#.", ".##.." } },
     };
 
-    /// <summary>Metnin piksel genişliği (harfler arası 1 piksel boşlukla).</summary>
+    /// <summary>Width of the text in pixels (with 1 pixel between letters).</summary>
     public static int Width(string text, int scale)
     {
         if (string.IsNullOrEmpty(text)) return 0;
@@ -81,8 +81,8 @@ public static class PixelFont
     public static int Height(int scale) { return H * scale; }
 
     /// <summary>
-    /// Metni soldan sağa çizer. (x, y) sol ALT köşe; doku koordinatları yukarı doğru
-    /// arttığı için satırlar ters çevrilir. Nokta basmayı çağıran yapar.
+    /// Draws the text from left to right. (x, y) is the BOTTOM left corner; texture coordinates
+    /// go up, so the rows are reversed. The caller plots the dots.
     /// </summary>
     public static void Draw(string text, int x, int y, int scale, System.Action<int, int> plot)
     {
@@ -100,7 +100,7 @@ public static class PixelFont
                 {
                     if (g[row][col] != '#') continue;
                     int px = cursor + col * scale;
-                    int py = y + (H - 1 - row) * scale;      // satır 0 en üstte
+                    int py = y + (H - 1 - row) * scale;      // row 0 is at the top
                     for (int sx = 0; sx < scale; sx++)
                         for (int sy = 0; sy < scale; sy++)
                             plot(px + sx, py + sy);

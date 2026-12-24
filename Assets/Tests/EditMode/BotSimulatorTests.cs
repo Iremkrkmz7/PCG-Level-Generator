@@ -2,14 +2,14 @@ using NUnit.Framework;
 using PCG.Core;
 
 /// <summary>
-/// Botun kendisi doğru mu? Ölçümlerine güvenmeden önce, sonucu elle bilinen küçük
-/// haritalarda denetleniyor; sonra üretilen haritalarda.
+/// Is the bot itself right? Before trusting its measurements, it is checked on small maps
+/// whose result is known by hand, and then on generated maps.
 /// </summary>
 public class BotSimulatorTests
 {
     /// <summary>
-    /// Yan yana üç oda, aralarında tek hücrelik koridor: [anahtar] - [Start] - [Boss].
-    /// Anahtar solda, kapı sağda: bot önce ters yöne gitmek zorunda.
+    /// Three rooms in a row joined by one-cell corridors: [key] - [Start] - [Boss].
+    /// Key on the left, door on the right: the bot has to go the wrong way first.
     /// </summary>
     private static Dungeon ThreeRooms(bool door, bool key)
     {
@@ -42,7 +42,7 @@ public class BotSimulatorTests
     {
         BotResult r = Play(ThreeRooms(false, false));
         Assert.AreEqual(BotOutcome.Finished, r.Outcome);
-        Assert.AreEqual(9f / 5f, r.Seconds, 0.06f);        // 9 hücre, saniyede 5
+        Assert.AreEqual(9f / 5f, r.Seconds, 0.06f);        // 9 cells at 5 per second
     }
 
     [Test]
@@ -51,7 +51,7 @@ public class BotSimulatorTests
         BotResult r = Play(ThreeRooms(true, true));
         Assert.AreEqual(BotOutcome.Finished, r.Outcome);
         Assert.AreEqual(1, r.KeysCollected);
-        Assert.AreEqual(27f / 5f, r.Seconds, 0.06f);       // 9 sola, 18 sağa
+        Assert.AreEqual(27f / 5f, r.Seconds, 0.06f);       // 9 to the left, 18 to the right
         Assert.AreEqual(1f, r.Explored);
     }
 
@@ -61,7 +61,7 @@ public class BotSimulatorTests
         Assert.AreEqual(BotOutcome.Stuck, Play(ThreeRooms(true, false)).Outcome);
     }
 
-    /// <summary>Oyuncudan hızlı bir düşman kaçışa izin vermemeli: yakalanma kuralı çalışıyor.</summary>
+    /// <summary>An enemy faster than the player must not allow an escape: the catch rule works.</summary>
     [Test]
     public void FasterEnemy_CatchesTheBot()
     {
@@ -71,8 +71,8 @@ public class BotSimulatorTests
     }
 
     /// <summary>
-    /// Kilit süs olmasın: bot çıkışa varmak için bütün anahtarları toplamak zorunda.
-    /// Önceden 500 haritanın 406'sında kapının etrafından ya da yanından geçilebiliyordu.
+    /// Locks must not be decoration: the bot has to collect every key to reach the exit.
+    /// On 406 of 500 maps it used to be possible to walk around or past the door.
     /// </summary>
     [TestCase(1)]
     [TestCase(2)]
@@ -80,7 +80,7 @@ public class BotSimulatorTests
     {
         var cfg = new GeneratorConfig { Mode = GenerationMode.MissionGraph };
         cfg.Mission.LockKeyPairs = locks;
-        var fearless = new BotConfig { DangerCost = 0f, AttackDelay = 999f };     // ölçülen şey kilit, düşman değil
+        var fearless = new BotConfig { DangerCost = 0f, AttackDelay = 999f };     // this measures the lock, not the enemies
         var generator = new DungeonGenerator(cfg);
         for (ulong s = 1; s <= 100; s++)
         {
@@ -112,7 +112,7 @@ public class BotSimulatorTests
         }
     }
 
-    /// <summary>Rapor her haritayı tam olarak bir sonuca yazmalı; bitirilemeyen harita olmamalı.</summary>
+    /// <summary>The report must give each map exactly one result, and no map may be unfinishable.</summary>
     [TestCase(0)]
     [TestCase(3)]
     public void Report_AccountsForEveryMap_AndNoneIsUnfinishable(int level)
@@ -140,8 +140,8 @@ public class BotSimulatorTests
     }
 
     /// <summary>
-    /// Sonraki seviye gerçekten daha tehlikeli olmalı. Eskiden dört seviyede de yakalanma
-    /// %12 civarındaydı: harita uzuyor ama zorlaşmıyordu.
+    /// The next level must really be more dangerous. The catch rate used to be about 12% on
+    /// all four levels: maps got longer, not harder.
     /// </summary>
     [Test]
     public void LaterLevels_CatchTheBotMoreOften()

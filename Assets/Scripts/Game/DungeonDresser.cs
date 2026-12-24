@@ -3,27 +3,27 @@ using PCG.Core;
 using UnityEngine;
 
 /// <summary>
-/// Üretilmiş zindanı modellerle giydirir. Yalnızca görüntü ekler: NavMesh bake edildikten
-/// SONRA çalışır, collider koymaz. Bu yüzden harita, kapılar, düşmanlar ve bot ölçümleri
-/// tema açıkken de kapalıyken de aynıdır.
+/// Dresses the generated dungeon with models. Only adds visuals: runs AFTER the NavMesh
+/// bake and adds no colliders. So the map, doors, enemies and bot measurements are the
+/// same with the theme on or off.
 /// </summary>
 public class DungeonDresser : MonoBehaviour
 {
     [Tooltip("Switches between the plain cube view and the dungeon view")]
     public KeyCode toggleKey = KeyCode.G;
 
-    // Paketteki parçalar 2 birimlik ızgaraya göre çizilmiş, hücremiz 1 birim
+    // The parts in the pack are drawn for a 2 unit grid, our cell is 1 unit
     const float PackScale = 0.5f;
-    const float FloorTop = 0.5f;       // zemin küpünün üstü (bkz. PCGSceneSetup yükseklik şeması)
-    const float WallHeight = 1f;       // zeminin üstünde görünen duvar
-    const float WallRelief = 0.07f;    // taşların duvar hücresinden dışarı taşması
-    const int TorchSpacing = 6;        // aynı duvarda iki meşale arası en az hücre
+    const float FloorTop = 0.5f;       // top of the floor cube (see the height scheme in PCGSceneSetup)
+    const float WallHeight = 1f;       // wall visible above the floor
+    const float WallRelief = 0.07f;    // how far the stones stick out of the wall cell
+    const int TorchSpacing = 6;        // least cells between two torches on the same wall
 
     static readonly Color KeyLight = new Color(0.3f, 0.6f, 1f);
     static readonly Color ExitLight = new Color(0.2f, 1f, 0.5f);
     static readonly Color RewardLight = new Color(1f, 0.8f, 0.3f);
 
-    static bool themed = true;         // seviye değişince de seçim korunsun
+    static bool themed = true;         // keep the choice when the level changes
 
     private DungeonTheme theme;
     private DungeonBuilder builder;
@@ -41,7 +41,7 @@ public class DungeonDresser : MonoBehaviour
     private Color oldBackground, oldSunColor;
     private float oldSunIntensity;
 
-    /// <summary>Yeni kurulan haritayı giydirir. Tema yoksa hiçbir şey yapmaz.</summary>
+    /// <summary>Dresses a newly built map. Does nothing without a theme.</summary>
     public void Dress(Dungeon d, DungeonBuilder owner, Transform dungeonRoot)
     {
         plain.Clear(); dressed.Clear(); lights.Clear(); wallCubes.Clear();
@@ -51,14 +51,14 @@ public class DungeonDresser : MonoBehaviour
         dungeon = d; builder = owner; root = dungeonRoot;
         RememberScene();
 
-        // Ayrı akış: süs sayısı değişse de haritanın rastgeleliğine dokunmaz
+        // Separate stream: changing the number of props does not affect the map's randomness
         Rng rng = new Rng(d.Seed).Fork("dressing");
 
         DressObjects();
         foreach (var r in root.GetComponentsInChildren<MeshRenderer>())
         {
             if (dressed.Contains(r) || r.GetComponentInParent<NPC>() != null) continue;
-            // Duvar küpü temada da kalır: taş kaplamanın arkasını ve üstünü o kapatır
+            // The wall cube stays with the theme too: it covers the back and top of the stone facing
             Vector2Int c = CellOf(r.transform.position);
             if (r.transform.parent == root && TileAt(c.x, c.y) == Tile.Wall && !IsColumn(c.x, c.y))
             {
@@ -83,7 +83,7 @@ public class DungeonDresser : MonoBehaviour
 
     public bool IsThemed { get { return themed; } }
 
-    /// <summary>true: modelli zindan, false: sade küpler. Seçim sonraki haritalarda da sürer.</summary>
+    /// <summary>true: dungeon with models, false: plain cubes. The choice also applies to later maps.</summary>
     public void SetThemed(bool on)
     {
         if (theme == null || !theme.IsUsable) return;
@@ -93,7 +93,7 @@ public class DungeonDresser : MonoBehaviour
 
     void Apply()
     {
-        // Toplanan anahtar ve coin'ler yok olmuş olabilir
+        // Keys and coins that were picked up may be gone
         foreach (var r in plain) if (r != null) r.enabled = !themed;
         foreach (var r in dressed) if (r != null) r.enabled = themed;
         if (theme.wallCore != null)
@@ -114,7 +114,7 @@ public class DungeonDresser : MonoBehaviour
 
     void RememberScene()
     {
-        if (cam != null || sun != null) return;      // ilk kurulumdaki değerler asıl olanlar
+        if (cam != null || sun != null) return;      // the values from the first setup are the originals
         cam = Camera.main;
         if (cam != null) { oldFlags = cam.clearFlags; oldBackground = cam.backgroundColor; }
         foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
@@ -122,7 +122,7 @@ public class DungeonDresser : MonoBehaviour
         if (sun != null) { oldSunIntensity = sun.intensity; oldSunColor = sun.color; }
     }
 
-    // ---------- Zemin ve duvar ----------
+    // ---------- Floor and walls ----------
 
     void DressFloor(Rng rng)
     {
@@ -133,7 +133,7 @@ public class DungeonDresser : MonoBehaviour
                 bool room = theme.corridorFloor == null || InRoom(x, y);
                 var go = Piece("Floor", room ? theme.floor : theme.corridorFloor, root, PackScale);
                 go.transform.rotation = Quaternion.Euler(0f, 90f * rng.Range(0, 4), 0f);
-                // Üst yüzey zeminle aynı hizada: karakterin ayağı taşa gömülmesin
+                // Level with the top of the floor, so the character's feet do not sink into the stone
                 PlaceTop(go, builder.CellToWorld(x, y, FloorTop + 0.01f));
                 go.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
@@ -146,7 +146,7 @@ public class DungeonDresser : MonoBehaviour
             {
                 if (TileAt(x, y) != Tile.Wall) continue;
 
-                // Dört yanı açık duvar = salondaki sütun
+                // A wall open on all four sides = a column in a hall
                 if (IsColumn(x, y))
                 {
                     var c = Piece("Column", theme.column, root, 1f);
@@ -178,18 +178,18 @@ public class DungeonDresser : MonoBehaviour
         var go = Piece("Wall", theme.wall, root, PackScale);
         var face = new Vector3(n.x, 0f, n.y);
         go.transform.rotation = Quaternion.LookRotation(face);
-        // Ön yüzü hücre sınırından biraz taşır, arkası duvar küpünün içinde kalır
+        // The front sticks out of the cell a little, the back stays inside the wall cube
         Bounds b = go.GetComponent<Renderer>().bounds;
         Vector3 cell = builder.CellToWorld(x, y, FloorTop);
         Vector3 move = cell - new Vector3(b.center.x, b.min.y, b.center.z);
         float depth = Mathf.Abs(Vector3.Dot(b.extents, face));
         move += face * (0.5f * builder.cellSize + WallRelief - depth);
         go.transform.position += move;
-        // Duvar küpünün üstüyle aynı yükseklikte titreşmesin
+        // Avoid flickering at the same height as the top of the wall cube
         go.transform.position += Vector3.up * 0.015f;
     }
 
-    // ---------- Oyun nesneleri ----------
+    // ---------- Game objects ----------
 
     void DressObjects()
     {
@@ -227,11 +227,11 @@ public class DungeonDresser : MonoBehaviour
             if (theme.door == null) break;
             Vector3 at = door.transform.position; at.y = transform.position.y + FloorTop;
             Vector2Int c = CellOf(at);
-            // Koridor doğu-batı ise kapı ona dik durur
+            // If the corridor runs east-west, the door stands across it
             bool eastWest = Walkable(c.x + 1, c.y) && Walkable(c.x - 1, c.y);
             Quaternion turn = Quaternion.Euler(0f, eastWest ? 90f : 0f, 0f);
 
-            // Kanat kapıyla birlikte açılır, kasa yerinde kalır
+            // The door leaf opens with the door, the frame stays
             var leafHolder = new GameObject("DoorModel").transform;
             leafHolder.SetParent(door.transform, false);
             var leaf = Attach("Leaf", theme.door, leafHolder, 1f);
@@ -251,7 +251,7 @@ public class DungeonDresser : MonoBehaviour
         }
     }
 
-    // ---------- Süs ----------
+    // ---------- Props ----------
 
     void DressRooms(Rng rng)
     {
@@ -267,7 +267,7 @@ public class DungeonDresser : MonoBehaviour
                 PlaceBottom(c, builder.CellToWorld(room.Center.X, room.Center.Y, FloorTop + 0.02f));
             }
 
-            // Dört duvara da: kamera oyuncuyla döndüğü için hangisinin görüneceği belli değil
+            // On all four walls: the camera turns with the player, so any of them may be in view
             foreach (var n in Dirs) DressWallLine(room, n, rng);
 
             if (theme.cornerProps.Length == 0) continue;
@@ -280,31 +280,31 @@ public class DungeonDresser : MonoBehaviour
                     Mesh mesh = theme.cornerProps[rng.Range(0, theme.cornerProps.Length)];
                     var p = Piece("Prop", mesh, root, 0.55f);
                     p.transform.rotation = Quaternion.Euler(0f, rng.Range(0, 360), 0f);
-                    // Köşeye yaslanır: karakterin yürüyebildiği alanın dışında kalsın
+                    // Pushed into the corner, outside the area where the character can walk
                     float push = 0.2f * builder.cellSize;
                     PlaceBottom(p, builder.CellToWorld(x, y, FloorTop) + new Vector3(sx * push, 0f, sy * push));
                 }
         }
     }
 
-    /// <summary>Odanın n yönündeki duvarına aralıklı meşale, aralarına da seyrek süs asar.</summary>
+    /// <summary>Hangs spaced torches on the room's wall in direction n, with a few props between them.</summary>
     void DressWallLine(Room room, Vector2Int n, Rng rng)
     {
         var along = new Vector2Int(Mathf.Abs(n.y), Mathf.Abs(n.x));
         int length = n.x == 0 ? room.W : room.H;
         int depth = n.x == 0 ? room.H : room.W;
-        int sinceTorch = TorchSpacing - rng.Range(1, 3);      // ilk meşale köşeye yapışmasın
+        int sinceTorch = TorchSpacing - rng.Range(1, 3);      // keep the first torch off the corner
 
         for (int i = 0; i < length; i++)
         {
             sinceTorch++;
-            // L ve U odalarda duvar her sütunda farklı derinlikte: dışarıdan içeri ilk yüzü bul
+            // In L and U rooms the wall depth differs per column: find the first face from outside in
             for (int k = 0; k < depth; k++)
             {
                 int x = room.X + along.x * i + (n.x > 0 ? room.W - 1 - k : n.x < 0 ? k : 0);
                 int y = room.Y + along.y * i + (n.y > 0 ? room.H - 1 - k : n.y < 0 ? k : 0);
                 if (!Walkable(x, y)) continue;
-                if (TileAt(x + n.x, y + n.y) != Tile.Wall) break;      // koridor ağzı
+                if (TileAt(x + n.x, y + n.y) != Tile.Wall) break;      // corridor mouth
 
                 if (sinceTorch >= TorchSpacing) { Torch(x + n.x, y + n.y, n); sinceTorch = 0; }
                 else if (theme.wallDecor.Length > 0 && sinceTorch >= 2 && rng.Chance(0.25f))
@@ -321,7 +321,7 @@ public class DungeonDresser : MonoBehaviour
         Glow(root, at + new Vector3(-n.x, 0f, -n.y) * 0.35f + Vector3.up * 0.4f, theme.torchColor, theme.torchIntensity, theme.torchRange);
     }
 
-    /// <summary>(wx, wy) duvar hücresinin odaya bakan yüzüne model asar; n odadan duvara doğru.</summary>
+    /// <summary>Hangs a model on the side of wall cell (wx, wy) facing the room; n points from room to wall.</summary>
     Vector3 HangOnWall(string name, Mesh mesh, int wx, int wy, Vector2Int n, float size, float height, float gap)
     {
         var toRoom = new Vector3(-n.x, 0f, -n.y);
@@ -332,7 +332,7 @@ public class DungeonDresser : MonoBehaviour
         return at;
     }
 
-    /// <summary>Tam iki komşusu duvar olan ve bunlar dik duran hücre; sx, sy köşenin yönü.</summary>
+    /// <summary>A cell with exactly two wall neighbours at a right angle; sx, sy is the direction of the corner.</summary>
     bool IsCorner(int x, int y, out int sx, out int sy)
     {
         bool e = TileAt(x + 1, y) == Tile.Wall, w = TileAt(x - 1, y) == Tile.Wall;
@@ -341,14 +341,14 @@ public class DungeonDresser : MonoBehaviour
         return e != w && n != s;
     }
 
-    // ---------- Yardımcılar ----------
+    // ---------- Helpers ----------
 
     Tile TileAt(int x, int y)
     {
         return x < 0 || y < 0 || x >= dungeon.Width || y >= dungeon.Height ? Tile.Empty : dungeon.Tiles[x, y];
     }
 
-    /// <summary>Oda alanından geçen koridor hücreleri de odanın parçası sayılır.</summary>
+    /// <summary>Corridor cells that cross the room area count as part of the room.</summary>
     bool InRoom(int x, int y)
     {
         foreach (var r in dungeon.Rooms)
@@ -380,7 +380,7 @@ public class DungeonDresser : MonoBehaviour
         return go;
     }
 
-    /// <summary>Ölçekli bir nesnenin altına, onun ölçeğinden etkilenmeden model ekler.</summary>
+    /// <summary>Adds a model under a scaled object without being affected by its scale.</summary>
     GameObject Attach(string name, Mesh mesh, Transform parent, float scale)
     {
         var go = Piece(name, mesh, parent, scale);
@@ -404,7 +404,7 @@ public class DungeonDresser : MonoBehaviour
         lights.Add(l);
     }
 
-    // Modellerin pivotu parçadan parçaya değişiyor; hepsi gerçek sınırlarına göre oturtulur
+    // Pivots differ from part to part, so everything is placed by its real bounds
     static void PlaceBottom(GameObject go, Vector3 at) { Bounds b = go.GetComponent<Renderer>().bounds; go.transform.position += at - new Vector3(b.center.x, b.min.y, b.center.z); }
     static void PlaceTop(GameObject go, Vector3 at) { Bounds b = go.GetComponent<Renderer>().bounds; go.transform.position += at - new Vector3(b.center.x, b.max.y, b.center.z); }
     static void PlaceCenter(GameObject go, Vector3 at) { go.transform.position += at - go.GetComponent<Renderer>().bounds.center; }

@@ -1,6 +1,6 @@
 using UnityEngine;
 
-/// <summary>Toplanabilir nesneyi yerinde döndürür ki uzaktan fark edilsin.</summary>
+/// <summary>Spins a collectible in place so it is noticed from a distance.</summary>
 public class Spin : MonoBehaviour
 {
     public float degreesPerSecond = 90f;

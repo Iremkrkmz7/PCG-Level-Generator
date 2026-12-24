@@ -3,13 +3,13 @@ using PCG.Core;
 using UnityEngine;
 
 /// <summary>
-/// Görev grafını doku üzerine çizer. Harita çizici (DungeonMapTexture) ile aynı
-/// yaklaşım: piksel piksel, böylece hem panelde gösterilebiliyor hem PNG olarak
-/// dışa aktarılabiliyor (Aşama 2.5'teki "graf ↔ harita yan yana" ekranı).
+/// Draws the mission graph on a texture. Works like the map drawer (DungeonMapTexture),
+/// pixel by pixel, so it can be shown in the panel and also exported as PNG
+/// (the "graph ↔ map" image).
 ///
-/// Yerleşim: Start'tan BFS derinliği sütunu, aynı sütundaki sıra satırı belirler.
-/// Graf küçük (ortalama 10 düğüm) olduğu için bu kadarı yeterli; kuvvet tabanlı
-/// yerleşime gerek yok.
+/// Layout: BFS depth from Start gives the column, the order within it gives the row.
+/// The graph is small (10 nodes on average), so this is enough; no need for a
+/// force-based layout.
 /// </summary>
 public static class MissionGraphTexture
 {
@@ -36,7 +36,7 @@ public static class MissionGraphTexture
         return Render(g, width, height, -1);
     }
 
-    /// <summary>highlight: oyuncunun bulunduğu düğüm; beyaz halkayla işaretlenir.</summary>
+    /// <summary>highlight: the node where the player is, marked with a white ring.</summary>
     public static Texture2D Render(MissionGraph g, int width, int height, int highlight)
     {
         var px = new Color32[width * height];
@@ -45,7 +45,7 @@ public static class MissionGraphTexture
         Vector2Int[] pos = Layout(g, width, height);
         const int r = 8;
 
-        // Kenarlar önce: düğümlerin altında kalsınlar
+        // Edges first, so they stay under the nodes
         foreach (MissionEdge e in g.Edges)
         {
             Color32 c = e.Kind == EdgeKind.Locked ? LockedCol
@@ -56,7 +56,7 @@ public static class MissionGraphTexture
 
         for (int i = 0; i < g.Nodes.Count; i++)
         {
-            // Oyuncunun odası: dairenin etrafına beyaz halka
+            // The player's room: a white ring around the circle
             if (i == highlight)
             {
                 Disc(px, width, height, pos[i].x, pos[i].y, r + 4, new Color32(255, 255, 255, 255));
@@ -64,7 +64,7 @@ public static class MissionGraphTexture
             }
             Disc(px, width, height, pos[i].x, pos[i].y, r, NodeColor(g.Nodes[i].Kind));
 
-            // Düğüm numarası: ASCII çıktıyla eşleştirebilmek için
+            // Node number, to match it with the ASCII output
             string id = i.ToString();
             int tw = PixelFont.Width(id, 1);
             PixelFont.Draw(id, pos[i].x - tw / 2, pos[i].y - 3, 1, delegate (int x, int y)
@@ -82,7 +82,7 @@ public static class MissionGraphTexture
         return tex;
     }
 
-    /// <summary>Start'tan BFS derinliği → sütun; sütun içindeki sıra → satır.</summary>
+    /// <summary>BFS depth from Start → column; order within the column → row.</summary>
     static Vector2Int[] Layout(MissionGraph g, int w, int h)
     {
         int n = g.Nodes.Count;
@@ -107,9 +107,9 @@ public static class MissionGraphTexture
         int maxDepth = 0;
         for (int i = 0; i < n; i++) { if (depth[i] < 0) depth[i] = 0; if (depth[i] > maxDepth) maxDepth = depth[i]; }
 
-        // Sütun içindeki sıra: düğümü, önceki sütundaki komşularının ortalama satırına
-        // yakın yere koy (barycenter). Sıra rastgele bırakılınca komşular farklı
-        // yüksekliklere düşüyor ve kenarlar birbirini kesiyordu.
+        // Order within the column: place a node near the average row of its neighbours in the
+        // previous column (barycenter). With a random order, neighbours ended up at different
+        // heights and edges crossed.
         var rowOf = new int[n];
         var usedRows = new int[maxDepth + 1];
         int maxRow = 0;
@@ -129,13 +129,13 @@ public static class MissionGraphTexture
                     if (other < 0 || depth[other] != d - 1) continue;
                     sum += rowOf[other]; count++;
                 }
-                score[i] = count > 0 ? sum / count : float.MaxValue;   // bağsızlar sona
+                score[i] = count > 0 ? sum / count : float.MaxValue;   // unconnected ones last
             }
 
             inDepth.Sort(delegate (int a, int b)
             {
                 int c = score[a].CompareTo(score[b]);
-                return c != 0 ? c : a.CompareTo(b);        // eşitlikte id: determinizm
+                return c != 0 ? c : a.CompareTo(b);        // tie: by id, for determinism
             });
 
             for (int k = 0; k < inDepth.Count; k++)
@@ -149,13 +149,13 @@ public static class MissionGraphTexture
         const int margin = 20;
         float colStep = maxDepth > 0 ? (w - margin * 2f) / maxDepth : 0f;
         float rowStep = maxRow > 0 ? (h - margin * 2f) / maxRow : 0f;
-        if (rowStep > 0f && rowStep < 22f) rowStep = 22f;      // daireler birbirine değmesin
+        if (rowStep > 0f && rowStep < 22f) rowStep = 22f;      // keep circles from touching
 
         var pos = new Vector2Int[n];
         for (int i = 0; i < n; i++)
         {
             int x = margin + Mathf.RoundToInt(depth[i] * colStep);
-            // Sütunda tek düğüm varsa ortala; birden fazlaysa yukarıdan aşağı yay
+            // Centre a single node in its column; spread several from top to bottom
             int y = usedRows[depth[i]] == 1
                   ? h / 2
                   : margin + Mathf.RoundToInt(rowOf[i] * rowStep);
@@ -164,7 +164,7 @@ public static class MissionGraphTexture
         return pos;
     }
 
-    // ---------- çizim yardımcıları ----------
+    // ---------- drawing helpers ----------
 
     static void Disc(Color32[] px, int w, int h, int cx, int cy, int r, Color32 c)
     {

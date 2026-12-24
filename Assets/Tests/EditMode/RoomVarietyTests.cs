@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using PCG.Core;
 
-/// <summary>Aşama 2.4: oda şekilleri, oda tipi kuralları ve düşman çeşitleri.</summary>
+/// <summary>Room shapes, room type rules and enemy types.</summary>
 public class RoomVarietyTests
 {
     private const int Seeds = 300;
@@ -13,7 +13,7 @@ public class RoomVarietyTests
         for (ulong s = 1; s <= Seeds; s++) yield return generator.Generate(s);
     }
 
-    /// <summary>Koridorlar ve doğrulayıcı merkeze güveniyor; hiçbir şekil onu kesmemeli.</summary>
+    /// <summary>Corridors and the validator rely on the centre; no shape may cut it out.</summary>
     [Test]
     public void RoomCenter_IsFloor_ForEveryShapeAndSize()
     {
@@ -23,7 +23,7 @@ public class RoomVarietyTests
                     Assert.IsTrue(RoomShapes.IsFloor(shape, w, h, w / 2, h / 2), shape + " " + w + "x" + h);
     }
 
-    /// <summary>Şekiller gerçekten kullanılıyor: beşi de en az bir haritada çıkmalı.</summary>
+    /// <summary>The shapes are really used: all five must appear on at least one map.</summary>
     [Test]
     public void EveryShape_AppearsInMissionMaps()
     {
@@ -34,8 +34,8 @@ public class RoomVarietyTests
     }
 
     /// <summary>
-    /// Boss ve hazine Start'a komşu olmamalı. Tablo eklenmeden önce MissionGraph'ta
-    /// 500 haritanın 101'inde Boss, 119'unda hazine Start'ın yanındaydı.
+    /// Boss and treasure must not be next to Start. Before the table was added, in MissionGraph
+    /// Boss was next to Start on 101 of 500 maps, and treasure on 119.
     /// </summary>
     [TestCase(GenerationMode.Classic)]
     [TestCase(GenerationMode.MissionGraph)]
@@ -52,7 +52,7 @@ public class RoomVarietyTests
         }
     }
 
-    /// <summary>Düşman sütunun içinde doğmamalı, tipi derinliğine uymalı, Start'tan görünmemeli.</summary>
+    /// <summary>An enemy must not spawn inside a column, must suit its depth, and must not be visible from Start.</summary>
     [TestCase(GenerationMode.Classic)]
     [TestCase(GenerationMode.MissionGraph)]
     public void Enemies_StandOnFloor_AndRespectTheirType(GenerationMode mode)

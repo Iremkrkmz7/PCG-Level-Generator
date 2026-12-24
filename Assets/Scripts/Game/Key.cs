@@ -1,11 +1,11 @@
 using UnityEngine;
 
 /// <summary>
-/// Yerde duran geçiş anahtarı. Oyuncu üstünden geçince alınır ve envantere girer;
-/// aynı numaralı kapı o andan itibaren açılır.
+/// A key lying on the floor. Walking over it adds it to the inventory, and the door
+/// with the same number opens from then on.
 ///
-/// Collider "Is Trigger" olmalı. Oyuncuda kinematic Rigidbody var, yoksa Unity
-/// iki static collider arasında OnTriggerEnter göndermez (bkz. docs/SAHNE-KURULUMU.md).
+/// The collider must be "Is Trigger". The player has a kinematic Rigidbody; without it Unity
+/// sends no OnTriggerEnter between two static colliders (see docs/SCENE-SETUP.tr.md).
 /// </summary>
 public class Key : MonoBehaviour
 {

@@ -2,8 +2,8 @@ using System.Collections.Generic;
 
 namespace PCG.Core
 {
-    // Door koridorun üstünde duran geçit: açıkken yürünebilir, anahtarsızken geçilmez.
-    // Yeni değer sona eklendi; Classic modun ContentHash'i değişmesin.
+    // Door is a passage on top of a corridor: walkable when open, blocked without the key.
+    // The new value was added at the end so that ContentHash stays the same in Classic mode.
     public enum Tile : byte { Empty = 0, Floor = 1, Corridor = 2, Wall = 3, Door = 4 }
 
     public enum RoomType { Normal, Start, Boss, Treasure }
@@ -11,20 +11,20 @@ namespace PCG.Core
     public enum GenerationMode { Classic, MissionGraph }
 
     /// <summary>
-    /// Düşman çeşidi. Oda bütçesi bir "para": pahalı düşman az, ucuz düşman çok
-    /// gelir. MinDepth sayesinde ağır tipler ancak zindanın derinlerinde çıkar.
-    /// [Serializable]: Inspector'dan ayarlanabilsin.
+    /// Enemy type. The room budget is money: few expensive enemies or many cheap ones.
+    /// MinDepth keeps the heavy types for the deeper parts of the dungeon.
+    /// [Serializable]: so it can be set in the Inspector.
     /// </summary>
     [System.Serializable]
     public class EnemyType
     {
         public string Name = "Normal";
-        public int Cost = 2;              // bütçeden düşen miktar
-        public float Weight = 1f;         // seçilme ağırlığı
-        public int MinDepth;              // bu derinlikten önce hiç çıkmaz
-        public float SizeScale = 1f;      // görsel boy
-        public float SpeedScale = 1f;     // EnemySpeed çarpanı
-        public float DetectionBonus;      // görüş menziline eklenir
+        public int Cost = 2;              // taken from the budget
+        public float Weight = 1f;         // weight when choosing
+        public int MinDepth;              // never appears before this depth
+        public float SizeScale = 1f;      // visual size
+        public float SpeedScale = 1f;     // EnemySpeed multiplier
+        public float DetectionBonus;      // added to the detection range
     }
 
     public enum SpawnKind { Enemy, Reward, Exit, Key, Door }
@@ -39,16 +39,16 @@ namespace PCG.Core
     public class Room
     {
         public int Id;
-        public int X, Y, W, H;          // sol-alt köşe + boyut (grid hücresi)
+        public int X, Y, W, H;          // bottom left corner + size (grid cells)
         public RoomType Type = RoomType.Normal;
         public RoomShape Shape = RoomShape.Rect;
-        public int Depth;               // Start odasına oda-grafı üzerinde BFS uzaklığı
+        public int Depth;               // BFS distance to Start on the room graph
         public float Difficulty;        // 0..1, Depth / maxDepth
         public readonly List<int> Neighbors = new List<int>();
 
         public Cell Center { get { return new Cell(X + W / 2, Y + H / 2); } }
 
-        /// <summary>Dünya hücresi bu odanın zemini mi (şekil maskesine göre)?</summary>
+        /// <summary>Is this map cell part of the room's floor, given its shape mask?</summary>
         public bool IsFloorAt(int wx, int wy)
         {
             return RoomShapes.IsFloor(Shape, W, H, wx - X, wy - Y);
@@ -73,9 +73,9 @@ namespace PCG.Core
         public SpawnKind Kind;
         public Cell Cell;
         public int RoomId;
-        public int Tier;                // düşman/ödül seviyesi (zorlukla artar)
-        public int KeyId;               // Key ve Door için eşleşme numarası (-1 = yok)
-        public int TypeIndex;           // Enemy için GeneratorConfig.EnemyTypes indeksi
+        public int Tier;                // enemy/reward level (rises with difficulty)
+        public int KeyId;               // matching number for Key and Door (-1 = none)
+        public int TypeIndex;           // for Enemy: index into GeneratorConfig.EnemyTypes
     }
 
     [System.Serializable]
@@ -89,36 +89,36 @@ namespace PCG.Core
         public int MinRoomSize = 5;
         public int MaxRoomSize = 11;
         public int RoomPadding = 2;
-        public float ExtraEdgeChance = 0.15f;   // MST'ye geri eklenen kenar oranı => döngüler
+        public float ExtraEdgeChance = 0.15f;   // share of edges added back to the MST => loops
 
-        // A* koridor maliyetleri (CorridorPathfinder). Koridor ağının şeklini bunlar belirler.
-        public int CorridorReuseCost = 1;        // mevcut koridora girmek: ucuz => yollar birleşsin
-        public int EmptyCellCost = 10;           // boş hücreyi kazmak: normal bedel
-        public int ParallelCorridorPenalty = 8;  // koridora bitişik boş hücre: yan yana koridor olmasın
-        public int ForeignRoomCost = 60;         // başka odanın içinden geçmek: etrafından dolaş
-        public int LockedSideCost = 300;         // kilidin öbür tarafına değmek: iki taraf kapı dışında birleşmesin
+        // A* corridor costs (CorridorPathfinder). These shape the corridor network.
+        public int CorridorReuseCost = 1;        // entering an existing corridor: cheap => routes merge
+        public int EmptyCellCost = 10;           // digging an empty cell: normal cost
+        public int ParallelCorridorPenalty = 8;  // empty cell next to a corridor: avoids parallel corridors
+        public int ForeignRoomCost = 60;         // going through another room: go around it
+        public int LockedSideCost = 300;         // touching the other side of a lock: the sides must not meet except at the door
         public int MaxGenerationRetries = 10;
 
         /// <summary>
-        /// Açıkken her pipeline adımından sonra anlık görüntü saklanır (görselleştirme için).
-        /// Kapalıyken tek bir bool kontrolü dışında maliyeti yok; toplu testlerde kapalı kalmalı.
+        /// When on, a snapshot is kept after each pipeline step (for the step viewer).
+        /// When off it costs a single bool check; keep it off in batch tests.
         /// </summary>
         public bool CaptureSteps = false;
 
         /// <summary>
-        /// Classic: odaları rastgele at, Delaunay+MST ile bağla (Aşama 1).
-        /// MissionGraph: önce görev grafını üret, düğümleri odalara eşle (Aşama 2).
-        /// Eski yol karşılaştırma için duruyor; ikisi de çalışır durumda.
+        /// Classic: scatter rooms at random, connect them with Delaunay + MST.
+        /// MissionGraph: make the mission graph first, then map its nodes to rooms.
+        /// The older way is kept for comparison; both work.
         /// </summary>
         public GenerationMode Mode = GenerationMode.Classic;
 
-        // readonly OLMAMALI: Unity readonly alanları serialize etmiyor, Inspector'da
-        // görünmüyor ve ayarlanamıyordu.
+        // Must NOT be readonly: Unity does not serialize readonly fields, so they did not
+        // show up in the Inspector and could not be edited.
         public MissionConfig Mission = new MissionConfig();
 
         /// <summary>
-        /// Oda tipi kuralları. MissionGraph'ta kestirme bazen Boss'u Start'ın yanına
-        /// getiriyordu (500 haritanın 101'i); tablo bunu her iki modda da engeller.
+        /// Room type rules. In MissionGraph a shortcut sometimes put Boss next to Start
+        /// (101 of 500 maps); the table prevents that in both modes.
         /// </summary>
         public System.Collections.Generic.List<RoomRule> RoomRules =
             new System.Collections.Generic.List<RoomRule>
@@ -129,23 +129,23 @@ namespace PCG.Core
                                ForbiddenNeighbors = { RoomType.Start, RoomType.Boss } },
             };
 
-        // Zorluk / popülasyon
+        // Difficulty / population
         public float EnemyBase = 0f;
-        public float EnemyPerDifficulty = 2.5f; // en derin oda ~ base + bu kadar düşman
-        public float EnemyDetectionBase = 4f;   // düşmanın görüş menzili = bu + Tier (Tier 1..4)
+        public float EnemyPerDifficulty = 2.5f; // deepest room ~ base + this many enemies
+        public float EnemyDetectionBase = 4f;   // an enemy's detection range = this + Tier (Tier 1..4)
 
-        // Düşman hızı. Oyuncu 5 birim/sn; bunun altında kalması oyuncuya kaçma şansı
-        // verir. Can sistemi olmadığı ve tek dokunuş öldürdüğü için fark önemli.
+        // Enemy speed. The player moves at 5 units/s; staying below that gives the player a
+        // chance to run. It matters because there are no lives and one touch kills.
         public float EnemySpeed = 2.2f;
 
-        // Odanın iç alanında kaç hücreye bir düşman düşebilir. Bütçe yalnızca derinliğe
-        // bakıyordu; 5x5 bir odanın içi 3x3 = 9 hücre ve oraya 2-3 düşman düşebiliyordu,
-        // oyuncunun kaçacak yeri kalmıyordu. Küçük oda artık az düşman alır ya da hiç almaz.
+        // One enemy per this many inner cells of a room. The budget only looked at depth:
+        // a 5x5 room has 3x3 = 9 inner cells and could get 2-3 enemies, leaving the player
+        // nowhere to run. Small rooms now get few enemies or none.
         public int CellsPerEnemy = 12;
 
         /// <summary>
-        /// Düşman çeşitleri. Oda bütçesi bunlardan "satın alıyor": ucuz olandan
-        /// çok, pahalı olandan az. Liste boşsa düşman çıkmaz.
+        /// Enemy types. The room budget "buys" from these: many of the cheap ones,
+        /// few of the expensive ones. No enemies appear if the list is empty.
         /// </summary>
         public System.Collections.Generic.List<EnemyType> EnemyTypes =
             new System.Collections.Generic.List<EnemyType>
@@ -158,30 +158,30 @@ namespace PCG.Core
                                 SizeScale = 1.4f,  SpeedScale = 0.7f,  DetectionBonus = 2f },
             };
 
-        /// <summary>Bütçe çarpanı. 1.5: harita başına düşman, tiplerden önceki sayıya en yakın (500 seed: 14.4 → 15.1).</summary>
+        /// <summary>Budget multiplier. At 1.5, enemies per map are closest to the count before types existed (500 seeds: 14.4 → 15.1).</summary>
         public float EnemyBudgetScale = 1.5f;
-        public float EnemyGuardMargin = 2f;     // düşman odasının kaç hücre dışına kadar kovalar
+        public float EnemyGuardMargin = 2f;     // how many cells outside its room an enemy keeps chasing
 
-        // Başlangıç hücresine Manhattan uzaklık. Öklid karşılığı en kötü durumda bunun 1/√2'si;
-        // en büyük görüş menzilinden (EnemyDetectionBase + 4) BÜYÜK olmalı, yoksa oyuncu
-        // doğduğu anda görülür ve kaçamadan ölür. 12 → 8.49 birim > 8.
+        // Manhattan distance to the start cell. In the worst case the Euclidean distance is 1/√2 of it
+        // and must be GREATER than the longest detection range (EnemyDetectionBase + 4), or the player
+        // is seen on spawning and dies with no way out. 12 → 8.49 units > 8.
         public int MinEnemyDistanceFromStart = 12;
 
         /// <summary>
-        /// Seviyeye göre EnemySpeed çarpanı; liste biterse son değer sürer. Zorluğu asıl
-        /// belirleyen bu: 300'er haritada düşmanı ikiye katlamak yakalanmayı neredeyse
-        /// değiştirmedi (%13.3 → %13.7), hızı 2.2'den 2.8'e çıkarmak %49'a taşıdı.
+        /// EnemySpeed multiplier per level; the last value carries on past the end. This is what
+        /// really sets difficulty: over 300 maps each, doubling the enemies barely changed the
+        /// catch rate (13.3% → 13.7%), while raising speed from 2.2 to 2.8 took it to 49%.
         /// </summary>
         public System.Collections.Generic.List<float> LevelSpeedScale =
             new System.Collections.Generic.List<float> { 0.77f, 0.92f, 1.04f, 1.1f };
 
-        /// <summary>Seviye başına hedeflenen yakalanma oranı (bot). Üretimi etkilemez; rapor ölçümle karşılaştırır.</summary>
+        /// <summary>Target share of runs where the bot is caught, per level. Does not affect generation; the report compares it with the measurement.</summary>
         public System.Collections.Generic.List<float> LevelTargetCaught =
             new System.Collections.Generic.List<float> { 0.05f, 0.10f, 0.15f, 0.20f };
 
         /// <summary>
-        /// Zorluk eğrisi: seviye arttıkça daha çok oda, daha çok ve daha hızlı düşman, daha az
-        /// döngü (daha az kaçış yolu). Oyun da bot raporu da bunu kullanır; ayarın kendisi değişmez.
+        /// Difficulty curve: higher levels have more rooms, more and faster enemies, and fewer
+        /// loops (fewer ways to escape). Used by both the game and the bot report; the config itself does not change.
         /// </summary>
         public GeneratorConfig ForLevel(int level)
         {
@@ -197,19 +197,19 @@ namespace PCG.Core
             return c;
         }
 
-        // Kaydırıcıdaki zorluğun uçları (0 ve 1). Hız asıl belirleyici, bütçe görünen farkı veriyor.
+        // The two ends of the difficulty slider (0 and 1). Speed does the real work, budget makes it visible.
         public float EasySpeedScale = 0.7f, HardSpeedScale = 1.2f;
         public float EasyEnemyScale = 0.6f, HardEnemyScale = 1.8f;
-        public int CellsPerExtraRoom = 3;       // 10 odadan sonra her oda haritayı bu kadar büyütür
+        public int CellsPerExtraRoom = 3;       // beyond 10 rooms, each room makes the map this much larger
 
-        // İstenen zorlukta harita arama (DifficultySearch). Oyuncunun hızı 5; botlar bunun iki yanında.
+        // Searching for a map of the requested difficulty (DifficultySearch). The player's speed is 5; the bots span both sides of it.
         public int SearchCandidates = 40;
         public int SearchBots = 10;
         public float FastestBot = 5.5f, SlowestBot = 3.25f;
 
         /// <summary>
-        /// Kaydırıcıdaki isteği üretim ayarına çevirir; ayarın kendisi değişmez. Hep görev grafı
-        /// modunu kullanır: oda sayısını orada graf belirler, istenen sayı birebir tutar.
+        /// Turns a slider request into generator settings; the config itself does not change. Always
+        /// uses mission graph mode: the graph sets the room count there, so the request is met exactly.
         /// </summary>
         public GeneratorConfig ForTarget(GenerationTarget t)
         {
@@ -217,7 +217,7 @@ namespace PCG.Core
             c.Mode = GenerationMode.MissionGraph;
 
             int rooms = System.Math.Max(GenerationTarget.MinRooms, System.Math.Min(GenerationTarget.MaxRooms, t.Rooms));
-            int free = rooms - 2;                                   // 1 anahtar + 1 hazine odası sabit
+            int free = rooms - 2;                                   // 1 key + 1 treasure room, fixed
             float linear = System.Math.Max(0f, System.Math.Min(1f, t.Linearity));
             int spine = 4 + (int)System.Math.Round((float)((free - 4) * linear));
             c.Mission = new MissionConfig
@@ -239,7 +239,7 @@ namespace PCG.Core
             return c;
         }
 
-        /// <summary>Bu seviyede botun yakalanması istenen oran; liste boşsa -1.</summary>
+        /// <summary>Share of runs where the bot should be caught on this level; -1 if the list is empty.</summary>
         public float TargetCaught(int level) { return AtLevel(LevelTargetCaught, level, -1f); }
 
         private static float AtLevel(System.Collections.Generic.List<float> values, int level, float ifEmpty)
@@ -248,7 +248,7 @@ namespace PCG.Core
         }
     }
 
-    /// <summary>Bir odanın görselleştirme için gereken anlık hali (tip sonradan değişiyor).</summary>
+    /// <summary>The state of a room at one moment, as the viewer needs it (its type changes later).</summary>
     public struct RoomShot
     {
         public int X, Y, W, H;
@@ -257,8 +257,8 @@ namespace PCG.Core
     }
 
     /// <summary>
-    /// Pipeline'ın bir adımındaki harita durumu. Aşama görselleştirici bunları sırayla çizer.
-    /// Tiles kopyalanır çünkü üretici aynı diziyi değiştirmeye devam ediyor.
+    /// The map at one step of the pipeline. The step viewer draws these in order.
+    /// Tiles are copied because the generator keeps changing the same array.
     /// </summary>
     public sealed class DungeonStep
     {
@@ -282,11 +282,11 @@ namespace PCG.Core
         public int RoomCount;
         public int EdgeCount;
         public int LoopCount;           // Edge - (Room - 1)
-        public int CriticalPathRooms;   // Start -> Boss oda sayısı
-        public int CriticalPathCells;   // Start -> Boss hücre mesafesi (BFS)
-        public float DeadEndRatio;      // derecesi 1 olan odaların oranı
-        public float FloorCoverage;     // yürünebilir hücre / toplam hücre
-        public int Attempts;            // kaçıncı denemede geçerli harita bulundu
+        public int CriticalPathRooms;   // number of rooms from Start to Boss
+        public int CriticalPathCells;   // distance in cells from Start to Boss (BFS)
+        public float DeadEndRatio;      // share of rooms with degree 1
+        public float FloorCoverage;     // walkable cells / all cells
+        public int Attempts;            // the attempt that produced a valid map
         public double GenerationMs;
 
         public override string ToString()
@@ -304,25 +304,25 @@ namespace PCG.Core
         public int Width, Height;
         public Tile[,] Tiles;
         public readonly List<Room> Rooms = new List<Room>();
-        public readonly List<Edge> Edges = new List<Edge>();          // açılan koridorlar = MST + döngüler
+        public readonly List<Edge> Edges = new List<Edge>();          // carved corridors = MST + loops
 
-        // Görselleştirme için ara ürünler (Aşama 1.5 adım gösterici bunları çiziyor)
-        public readonly List<Edge> CandidateEdges = new List<Edge>(); // Delaunay üçgenlemesi
-        public readonly List<Edge> MstEdges = new List<Edge>();       // minimum kapsayan ağaç
-        public readonly List<Edge> LoopEdges = new List<Edge>();      // ağaca geri eklenen döngü kenarları
+        // Intermediate results for display (the step viewer draws them)
+        public readonly List<Edge> CandidateEdges = new List<Edge>(); // Delaunay triangulation
+        public readonly List<Edge> MstEdges = new List<Edge>();       // minimum spanning tree
+        public readonly List<Edge> LoopEdges = new List<Edge>();      // loop edges added back to the tree
         public readonly List<SpawnPoint> Spawns = new List<SpawnPoint>();
         public int StartRoomId = -1, BossRoomId = -1;
-        public readonly List<DungeonStep> Steps = new List<DungeonStep>();   // CaptureSteps açıksa dolar
-        public MissionGraph Mission;        // MissionGraph modunda dolu; oda i = düğüm i
+        public readonly List<DungeonStep> Steps = new List<DungeonStep>();   // filled when CaptureSteps is on
+        public MissionGraph Mission;        // set in MissionGraph mode; room i = node i
         public ValidationReport Validation;
         public DungeonMetrics Metrics;
 
         public Dungeon(int w, int h) { Width = w; Height = h; Tiles = new Tile[w, h]; }
 
         /// <summary>
-        /// Haritanın o anki halinden bir anlık görüntü üretir. Üretici aşama yakalarken
-        /// kullanıyor; dışa aktarım da bitmiş haritadan tek adım çıkarmak için çağırıyor.
-        /// Tiles kopyalanır çünkü üretici aynı diziyi değiştirmeye devam ediyor.
+        /// Takes a snapshot of the map as it is now. The generator uses it to record steps,
+        /// and the exporter to get a single step out of a finished map.
+        /// Tiles are copied because the generator keeps changing the same array.
         /// </summary>
         public DungeonStep Snapshot(string name)
         {
@@ -336,8 +336,8 @@ namespace PCG.Core
             return step;
         }
 
-        /// <summary>Hücreyi içeren odanın indeksi; oda değilse -1. Oyuncunun
-        /// hangi odada olduğunu bulmak için (grafta o düğüm vurgulanıyor).</summary>
+        /// <summary>Index of the room containing the cell, or -1. Used to find
+        /// which room the player is in, so its graph node can be highlighted.</summary>
         public int RoomIndexAt(int x, int y)
         {
             for (int i = 0; i < Rooms.Count; i++)
@@ -360,7 +360,7 @@ namespace PCG.Core
         public Room StartRoom { get { return StartRoomId >= 0 ? Rooms[StartRoomId] : null; } }
         public Room BossRoom { get { return BossRoomId >= 0 ? Rooms[BossRoomId] : null; } }
 
-        /// <summary>Debug için ASCII çıktı. # duvar, . zemin, , koridor, S/B/T oda merkezleri, e düşman, $ ödül.</summary>
+        /// <summary>ASCII output for debugging. # wall, . floor, , corridor, S/B/T room centres, e enemy, $ reward.</summary>
         public string ToAscii()
         {
             char[,] c = new char[Width, Height];
@@ -394,7 +394,7 @@ namespace PCG.Core
             return sb.ToString();
         }
 
-        /// <summary>Determinizm testi için haritanın parmak izi.</summary>
+        /// <summary>Fingerprint of the map, for the determinism test.</summary>
         public ulong ContentHash()
         {
             ulong h = 14695981039346656037UL;

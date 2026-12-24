@@ -4,22 +4,22 @@ using System.Text;
 
 namespace PCG.Core
 {
-    /// <summary>Bir haritanın ifade aralığındaki yeri.</summary>
+    /// <summary>Where one map sits in the expressive range.</summary>
     public struct RangeSample
     {
         public ulong Seed, Hash;
         public int Rooms, Loops;
-        public float Linearity;     // Start-Boss yolundaki oda / toplam oda
-        public float Difficulty;    // DifficultySearch ile aynı ölçü: yakalanan bot oranı
+        public float Linearity;     // rooms on the Start-Boss path / all rooms
+        public float Difficulty;    // same measure as DifficultySearch: share of bots caught
     }
 
     /// <summary>
-    /// İfade aralığı (expressive range): üretici ne kadar farklı harita verebiliyor?
-    /// Her harita iki sayıya indirgenir; sonuç ısı haritası olarak çizilir.
+    /// Expressive range: how different can the generator's maps be?
+    /// Each map is reduced to two numbers, and the result is drawn as a heat map.
     /// </summary>
     public static class ExpressiveRange
     {
-        /// <summary>i. örneğin isteği: vary ise kaydırıcılar rastgele gezer, değilse hep varsayılan ayar.</summary>
+        /// <summary>The request for sample i: with vary the sliders move at random, otherwise the default settings.</summary>
         public static GenerationTarget TargetFor(int i, bool vary)
         {
             var target = new GenerationTarget();
@@ -32,7 +32,7 @@ namespace PCG.Core
             return target;
         }
 
-        /// <summary>Tek haritayı üretir, botlara oynatır, ölçer. Aynı girdi hep aynı sonucu verir.</summary>
+        /// <summary>Generates one map, has the bots play it and measures it. The same input always gives the same result.</summary>
         public static RangeSample Measure(GeneratorConfig baseConfig, ulong seed, GenerationTarget target)
         {
             GeneratorConfig cfg = baseConfig.ForTarget(target);
@@ -46,7 +46,7 @@ namespace PCG.Core
             };
         }
 
-        /// <summary>Örnekleri CSV'ye çevirir (nokta ondalık, her bilgisayarda aynı).</summary>
+        /// <summary>Writes the samples as CSV (decimal point, the same on every computer).</summary>
         public static string ToCsv(IEnumerable<RangeSample> samples)
         {
             var sb = new StringBuilder("seed,rooms,loops,linearity,difficulty\n");

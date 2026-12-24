@@ -2,28 +2,28 @@ using System;
 
 namespace PCG.Core
 {
-    /// <summary>Aramanın bulduğu harita: aynı ayar ve seed'le yeniden üretilebilir.</summary>
+    /// <summary>The map a search found: the same config and seed make it again.</summary>
     public sealed class SearchResult
     {
         public GeneratorConfig Config;
         public ulong Seed;
         public float Wanted, Measured;      // 0..1
-        public int Caught, Bots, Tried;     // Bots bottan Caught tanesi yakalandı; Tried aday denendi
+        public int Caught, Bots, Tried;     // Caught of Bots bots were caught; Tried candidates were tested
     }
 
     /// <summary>
-    /// Üret ve sına (generate-and-test): çok sayıda aday üretir, her birinin zorluğunu botla
-    /// ölçer ve isteğe en yakın olanı verir. Aynı ayar için bile haritalar birbirinden çok
-    /// farklı zorlukta çıkıyor; kaydırıcı tek başına bunu garanti edemez, ölçüm edebilir.
+    /// Generate and test: makes many candidates, measures how hard each one is with bots, and
+    /// returns the closest to the request. Even with the same settings, maps differ a lot in
+    /// difficulty; a slider alone cannot guarantee it, measuring can.
     /// </summary>
     public static class DifficultySearch
     {
-        // Adaylar istenen ayarın çevresinde gezer: ölçüm hep aynı tarafa sapıyorsa öbür yan da denensin
+        // Candidates move around the requested setting: if results keep landing on one side, try the other too
         private static readonly float[] Around = { 0f, 0.15f, -0.15f, 0.3f, -0.3f };
 
         /// <summary>
-        /// Haritanın ölçülen zorluğu: hızlıdan yavaşa cfg.SearchBots bottan kaçı yakalanıyor.
-        /// Tek bot yalnızca "yakalandı / yakalanmadı" derdi; farklı hızlar buna derece katıyor.
+        /// Measured difficulty: how many of cfg.SearchBots bots, from fast to slow, are caught.
+        /// One bot could only say "caught / not caught"; different speeds turn that into a scale.
         /// </summary>
         public static int CountCaught(Dungeon d, GeneratorConfig cfg)
         {
@@ -38,9 +38,9 @@ namespace PCG.Core
         }
 
         /// <summary>
-        /// En çok cfg.SearchCandidates aday dener, tam isabette erken durur. Aynı girdiler hep
-        /// aynı haritayı verir. onCandidate(denenen) false dönerse arama iptal olur ve null döner.
-        /// Unity'ye dokunmaz, arka planda çalıştırılabilir.
+        /// Tries up to cfg.SearchCandidates candidates and stops early on an exact match. The same
+        /// input always gives the same map. If onCandidate(tried) returns false, the search is cancelled and returns null.
+        /// Does not touch Unity, so it can run in the background.
         /// </summary>
         public static SearchResult Find(GeneratorConfig baseConfig, GenerationTarget target, ulong seed, Func<int, bool> onCandidate = null)
         {
@@ -58,7 +58,7 @@ namespace PCG.Core
                     Rooms = target.Rooms, Loops = target.Loops, Linearity = target.Linearity,
                 });
                 bool capture = cfg.CaptureSteps;
-                cfg.CaptureSteps = false;               // adayların ara adımları kimseye gösterilmiyor
+                cfg.CaptureSteps = false;               // nobody sees the candidates' intermediate steps
 
                 ulong mapSeed = root.Fork("candidate" + i).NextULong();
                 Dungeon d = new DungeonGenerator(cfg).Generate(mapSeed);
@@ -71,7 +71,7 @@ namespace PCG.Core
                 if (best == null || Math.Abs(measured - target.Difficulty) < Math.Abs(best.Measured - target.Difficulty))
                     best = new SearchResult { Config = cfg, Seed = mapSeed, Wanted = target.Difficulty, Measured = measured, Caught = caught, Bots = bots };
                 best.Tried = i + 1;
-                if (Math.Abs(best.Measured - target.Difficulty) <= 0.5f / bots + 0.0001f) break;      // daha yakını olamaz
+                if (Math.Abs(best.Measured - target.Difficulty) <= 0.5f / bots + 0.0001f) break;      // cannot get any closer
             }
             return best;
         }

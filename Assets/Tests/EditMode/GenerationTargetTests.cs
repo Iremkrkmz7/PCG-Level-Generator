@@ -2,7 +2,7 @@ using System.Linq;
 using NUnit.Framework;
 using PCG.Core;
 
-/// <summary>Kaydırıcılar gerçekten söylediği şeyi mi yapıyor?</summary>
+/// <summary>Do the sliders really do what they say?</summary>
 public class GenerationTargetTests
 {
     [TestCase(6, 0, 0f)]
@@ -22,7 +22,7 @@ public class GenerationTargetTests
         }
     }
 
-    /// <summary>"Aynı haritaya uygula" düğmesinin sözü: zorluk odaları ve koridorları değiştirmez.</summary>
+    /// <summary>The promise of the "Apply to this map" button: difficulty does not change rooms or corridors.</summary>
     [Test]
     public void Difficulty_ChangesEnemies_NotTheMap()
     {
