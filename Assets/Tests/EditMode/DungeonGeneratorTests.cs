@@ -32,7 +32,7 @@ public class DungeonGeneratorTests
         ulong seed = Rng.HashString("ankara");
 
         Assert.AreEqual(Generate(seed).ContentHash(), Generate(seed).ContentHash(),
-            "Aynı seed iki farklı harita üretti: Rng dışı rastgelelik var.");
+            "Same seed gave two different maps: randomness outside Rng.");
     }
 
     /// <summary>
@@ -44,7 +44,7 @@ public class DungeonGeneratorTests
     {
         Assert.AreNotEqual(Generate(Rng.HashString("ankara")).ContentHash(),
                            Generate(Rng.HashString("izmir")).ContentHash(),
-            "Farklı seed'ler aynı haritayı verdi: seed üretimi etkilemiyor.");
+            "Different seeds gave the same map: the seed has no effect.");
     }
 
     /// <summary>
@@ -67,7 +67,7 @@ public class DungeonGeneratorTests
         }
 
         Assert.AreEqual(0, invalid,
-            BatchSeeds + " seed'den " + invalid + " tanesi geçersiz. İlk örnekler:\n" +
+            BatchSeeds + " seeds, invalid: " + invalid + ". First examples:\n" +
             string.Join("\n", samples));
     }
 
@@ -85,13 +85,13 @@ public class DungeonGeneratorTests
             Dungeon d = Generate(s);
 
             if (d.StartRoomId < 0 || d.BossRoomId < 0)
-                bad.Add("seed " + s + ": Start veya Boss atanmamış (" + d.StartRoomId + "/" + d.BossRoomId + ")");
+                bad.Add("seed " + s + ": Start or Boss not assigned (" + d.StartRoomId + "/" + d.BossRoomId + ")");
             else if (d.StartRoomId == d.BossRoomId)
-                bad.Add("seed " + s + ": Start ve Boss aynı oda (" + d.StartRoomId + ")");
+                bad.Add("seed " + s + ": Start and Boss are the same room (" + d.StartRoomId + ")");
 
             if (bad.Count >= 5) break;
         }
 
-        Assert.IsEmpty(bad, "Start/Boss kuralını bozan haritalar:\n" + string.Join("\n", bad));
+        Assert.IsEmpty(bad, "Maps breaking the Start/Boss rule:\n" + string.Join("\n", bad));
     }
 }

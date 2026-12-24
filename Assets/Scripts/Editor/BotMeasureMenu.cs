@@ -9,20 +9,20 @@ using UnityEngine;
 public static class BotMeasureMenu
 {
     const string Flag = "PCG.BotMeasure";      // Play'e girerken domain yenilenir; niyet burada saklanır
-    const string OutFile = "Screenshots/bot-oyunda.md";
+    const string OutFile = "Screenshots/bot-in-game.md";
     const int Maps = 30;
     const float Speed = 3f;
 
     static bool? background;                   // ölçümden önceki ayar; Play biterken geri konur
 
-    [MenuItem("Tools/PCG/Botu Oyunda Olc (30 harita)", false, 24)]
+    [MenuItem("Tools/PCG/Measure Bot In Game (30 maps)", false, 24)]
     static void Measure()
     {
         SessionState.SetBool(Flag, true);
         EditorApplication.isPlaying = true;
     }
 
-    [MenuItem("Tools/PCG/Botu Oyunda Olc (30 harita)", true)]
+    [MenuItem("Tools/PCG/Measure Bot In Game (30 maps)", true)]
     static bool CanMeasure() { return !EditorApplication.isPlayingOrWillChangePlaymode; }
 
     [InitializeOnLoadMethod]
@@ -41,7 +41,7 @@ public static class BotMeasureMenu
         BotPlayer bot = Object.FindFirstObjectByType<BotPlayer>();
         if (bot == null)
         {
-            Debug.LogError("[PCG] Bot bulunamadı: sahnede LevelManager ve oyuncu olmalı.");
+            Debug.LogError("[PCG] Bot not found: the scene needs a LevelManager and a player.");
             EditorApplication.isPlaying = false;
             return;
         }
@@ -53,7 +53,7 @@ public static class BotMeasureMenu
             Directory.CreateDirectory(Path.GetDirectoryName(OutFile));
             File.WriteAllText(OutFile, table);
             if (!finished) return;
-            Debug.Log("[PCG] Oyun ve simülasyon karşılaştırması: " + OutFile + "\n" + table);
+            Debug.Log("[PCG] Game versus simulation: " + OutFile + "\n" + table);
             EditorApplication.isPlaying = false;
         }));
     }

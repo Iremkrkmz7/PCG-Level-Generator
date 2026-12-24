@@ -14,17 +14,17 @@ public class NPC : MonoBehaviour
 
     public float detectionRange = 6f;
 
-    [Header("Bekçilik")]
-    [Tooltip("Düşmanın doğduğu yer; oyuncu odadan çıkınca buraya döner")]
+    [Header("Guarding")]
+    [Tooltip("Where the enemy spawned; it returns here when the player leaves the room")]
     public Vector3 home;
-    [Tooltip("Oyuncu bu dikdörtgenin (dünya XZ) dışındayken kovalamaz")]
+    [Tooltip("Does not chase while the player is outside this rectangle (world XZ)")]
     public Vector2 guardMin, guardMax;
-    [Tooltip("Kapalıysa eski davranış: oyuncuyu her yere kovalar")]
+    [Tooltip("If off, the old behaviour: chases the player everywhere")]
     public bool guardsRoom;
     // DEĞİŞTİ: 0.5 iki NavMeshAgent yarıçapı (0.5+0.5) yüzünden pratikte hiç tetiklenmiyordu
     public float attackRange = 1.2f;
 
-    [Tooltip("Temas menzilinde bu kadar saniye kalinca oldurur; aninda degil")]
+    [Tooltip("Kills after this many seconds within touch range, not instantly")]
     public float attackDelay = 0.9f;
 
     private float inRangeFor;
@@ -35,7 +35,7 @@ public class NPC : MonoBehaviour
         // DEĞİŞTİ: prefab yanlış kurulduysa her frame NullReference yerine tek net hata
         if (agent == null)
         {
-            Debug.LogError("[PCG] NPC prefab'ında NavMeshAgent bileşeni yok.", this);
+            Debug.LogError("[PCG] The NPC prefab has no NavMeshAgent component.", this);
             enabled = false;
             return;
         }

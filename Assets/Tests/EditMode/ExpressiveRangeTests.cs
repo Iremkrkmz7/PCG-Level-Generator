@@ -17,7 +17,7 @@ public class ExpressiveRangeTests
             RangeSample varied = ExpressiveRange.Measure(new GeneratorConfig(), (ulong)i, ExpressiveRange.TargetFor(i, true));
             fixedCells.Add(Cell(same));
             variedCells.Add(Cell(varied));
-            Assert.IsTrue(hashes.Add(same.Hash), "seed " + i + " tekrar eden harita");
+            Assert.IsTrue(hashes.Add(same.Hash), "seed " + i + " repeats a map");
         }
         Assert.Greater(variedCells.Count, fixedCells.Count);
     }

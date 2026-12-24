@@ -160,11 +160,11 @@ public class BotSimulatorTests
         for (int level = 0; level < 4; level++)
         {
             GeneratorConfig c = cfg.ForLevel(level);
-            Assert.Greater(c.EnemySpeed, previous, "seviye " + (level + 1));
+            Assert.Greater(c.EnemySpeed, previous, "level " + (level + 1));
             foreach (EnemyType t in c.EnemyTypes)
                 Assert.Less(c.EnemySpeed * t.SpeedScale, new BotConfig().PlayerSpeed, t.Name);
             previous = c.EnemySpeed;
         }
-        Assert.AreEqual(previous, cfg.ForLevel(10).EnemySpeed, "liste bitince son hız sürer");
+        Assert.AreEqual(previous, cfg.ForLevel(10).EnemySpeed, "the last speed stays once the list ends");
     }
 }

@@ -9,7 +9,7 @@ using UnityEngine;
 /// </summary>
 public class DungeonDresser : MonoBehaviour
 {
-    [Tooltip("Oyunda sade küp görünümü ile zindan görünümü arasında geçer")]
+    [Tooltip("Switches between the plain cube view and the dungeon view")]
     public KeyCode toggleKey = KeyCode.G;
 
     // Paketteki parçalar 2 birimlik ızgaraya göre çizilmiş, hücremiz 1 birim

@@ -53,7 +53,7 @@ public class GenerationTargetTests
         var cfg = new GeneratorConfig();
         GeneratorConfig hard = cfg.ForTarget(new GenerationTarget { Difficulty = 5f, Rooms = 99, Loops = 9, Linearity = 5f });
         foreach (EnemyType t in hard.EnemyTypes) Assert.Less(hard.EnemySpeed * t.SpeedScale, new BotConfig().PlayerSpeed, t.Name);
-        Assert.AreEqual(GenerationTarget.MaxRooms, hard.MaxRooms, "sınır dışı istek kırpılır");
+        Assert.AreEqual(GenerationTarget.MaxRooms, hard.MaxRooms, "out of range requests are clamped");
         Assert.AreEqual(new MissionConfig().SideBranches, cfg.Mission.SideBranches);
         Assert.AreEqual(new GeneratorConfig().EnemySpeed, cfg.EnemySpeed);
     }

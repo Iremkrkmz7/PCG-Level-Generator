@@ -29,7 +29,7 @@ public class MissionGraphTests
             if (!g.Reachable(allKeys)[g.BossId]) bad.Add("seed " + s);
             if (bad.Count >= 5) break;
         }
-        Assert.IsEmpty(bad, "Boss'a yol yok:\n" + string.Join("\n", bad.ToArray()));
+        Assert.IsEmpty(bad, "No path to the Boss:\n" + string.Join("\n", bad.ToArray()));
     }
 
     /// <summary>
@@ -45,7 +45,7 @@ public class MissionGraphTests
             if (!Build(s).IsSolvable()) bad.Add("seed " + s);
             if (bad.Count >= 5) break;
         }
-        Assert.IsEmpty(bad, "Çözülemeyen graf:\n" + string.Join("\n", bad.ToArray()));
+        Assert.IsEmpty(bad, "Unsolvable graphs:\n" + string.Join("\n", bad.ToArray()));
     }
 
     /// <summary>Her kilidin anahtarı, o kilit kapalıyken erişilebilir olmalı.</summary>
@@ -71,10 +71,10 @@ public class MissionGraphTests
                     if (seen[i] && g.Nodes[i].Kind == NodeKind.Key && g.Nodes[i].KeyId == e.KeyId)
                         found = true;
 
-                if (!found) bad.Add("seed " + s + ": anahtar #" + e.KeyId + " kapısının ardında");
+                if (!found) bad.Add("seed " + s + ": key #" + e.KeyId + " is behind its own door");
             }
         }
-        Assert.IsEmpty(bad, "Ulaşılamayan anahtar:\n" + string.Join("\n", bad.ToArray()));
+        Assert.IsEmpty(bad, "Unreachable keys:\n" + string.Join("\n", bad.ToArray()));
     }
 
     /// <summary>
@@ -90,10 +90,10 @@ public class MissionGraphTests
         for (ulong s = 1; s <= Seeds; s++)
         {
             int found = Build(s).CountOf(NodeKind.Treasure);
-            if (found < cfg.TreasureCount) bad.Add("seed " + s + ": " + found + " hazine");
+            if (found < cfg.TreasureCount) bad.Add("seed " + s + ": " + found + " treasures");
             if (bad.Count >= 5) break;
         }
-        Assert.IsEmpty(bad, "Hazine eksik:\n" + string.Join("\n", bad.ToArray()));
+        Assert.IsEmpty(bad, "Missing treasure:\n" + string.Join("\n", bad.ToArray()));
     }
 
     /// <summary>
@@ -127,11 +127,11 @@ public class MissionGraphTests
                 if (sp.Kind == SpawnKind.Key) keys++;
             }
 
-            if (keys != keyNodes) bad.Add("seed " + s + ": " + keyNodes + " anahtar düğümü, " + keys + " anahtar spawn'ı");
-            if (doors > lockedEdges) bad.Add("seed " + s + ": " + lockedEdges + " kilitli kenar, " + doors + " kapı");
+            if (keys != keyNodes) bad.Add("seed " + s + ": " + keyNodes + " key nodes, " + keys + " key spawns");
+            if (doors > lockedEdges) bad.Add("seed " + s + ": " + lockedEdges + " locked edges, " + doors + " doors");
         }
 
-        Assert.IsEmpty(bad, "MissionGraph modu:" + System.Environment.NewLine
+        Assert.IsEmpty(bad, "MissionGraph mode:" + System.Environment.NewLine
                             + string.Join(System.Environment.NewLine, bad.ToArray()));
     }
 
@@ -140,6 +140,6 @@ public class MissionGraphTests
     public void SameSeed_ProducesIdenticalGraph()
     {
         Assert.AreEqual(Build(12345).ToAscii(), Build(12345).ToAscii(),
-            "Aynı seed farklı graf üretti: Rng dışı rastgelelik var.");
+            "Same seed gave a different graph: randomness outside Rng.");
     }
 }

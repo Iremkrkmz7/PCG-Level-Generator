@@ -167,9 +167,9 @@ public static class DungeonMapTexture
         var px = new Color32[width * height];
         for (int i = 0; i < px.Length; i++) px[i] = Bg;
 
-        string[] labels = { "BASLANGIC", "BOSS ODASI", "CIKIS",
-                            "ANAHTAR",   "KAPI",       "HAZINE",
-                            "DUSMAN",    "ODUL",       "SEN" };
+        string[] labels = { "START", "BOSS ROOM", "EXIT",
+                            "KEY",   "DOOR",       "TREASURE",
+                            "ENEMY",    "REWARD",       "YOU" };
         Color32[] colors = { StartCol, BossCol, ExitCol,
                              KeyCol,   DoorCol, TreasureCol,
                              EnemyCol, RewardCol, new Color32(255, 255, 255, 255) };
@@ -185,11 +185,11 @@ public static class DungeonMapTexture
             int gx = cx + sw / 2, gy = cy + 3 + sw / 2, gr = sw / 2;
             switch (labels[i])
             {
-                case "DUSMAN": Triangle(px, width, height, gx, gy, gr, colors[i]); break;
-                case "KAPI": Bar(px, width, height, gx, gy, gr, colors[i]); break;
-                case "CIKIS": Ring(px, width, height, gx, gy, gr, colors[i]); break;
-                case "ANAHTAR":
-                case "ODUL": Disc(px, width, height, gx, gy, gr, colors[i]); break;
+                case "ENEMY": Triangle(px, width, height, gx, gy, gr, colors[i]); break;
+                case "DOOR": Bar(px, width, height, gx, gy, gr, colors[i]); break;
+                case "EXIT": Ring(px, width, height, gx, gy, gr, colors[i]); break;
+                case "KEY":
+                case "REWARD": Disc(px, width, height, gx, gy, gr, colors[i]); break;
                 default: Square(px, width, height, gx, gy, gr, colors[i]); break;
             }
 

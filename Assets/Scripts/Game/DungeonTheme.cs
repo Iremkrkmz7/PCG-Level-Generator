@@ -11,10 +11,10 @@ public class DungeonTheme : ScriptableObject
     public const string ResourceName = "DungeonTheme";
 
     public Material material;
-    [Tooltip("Duvarların üstü ve dışı: koyu olsun ki odalar öne çıksın")]
+    [Tooltip("Top and outside of the walls: dark, so the rooms stand out")]
     public Material wallCore;
 
-    [Header("Yapı")]
+    [Header("Structure")]
     public Mesh floor;             // oda zemini
     public Mesh corridorFloor;     // boşsa oda zemini kullanılır
     public Mesh wall;
@@ -22,22 +22,22 @@ public class DungeonTheme : ScriptableObject
     public Mesh doorway;
     public Mesh door;
 
-    [Header("Oyun nesneleri")]
+    [Header("Gameplay objects")]
     public Mesh key;
     public Mesh chest;
     public Mesh exit;
 
-    [Header("Süs")]
+    [Header("Decoration")]
     public Mesh torch;
     public Mesh carpet;
     public Mesh[] wallDecor;     // duvara asılanlar
     public Mesh[] cornerProps;   // oda köşesine konanlar
 
-    [Header("Işık")]
+    [Header("Light")]
     public Color torchColor = new Color(1f, 0.62f, 0.28f);
     public float torchIntensity = 6f;
     public float torchRange = 6f;
-    [Tooltip("Tema açıkken güneş bu şiddete iner ki meşaleler görünsün")]
+    [Tooltip("Sun intensity while the theme is on, low enough for the torches to show")]
     public float sunIntensity = 0.9f;
     public Color sunColor = new Color(0.78f, 0.84f, 1f);
     public Color background = new Color(0.035f, 0.035f, 0.05f);

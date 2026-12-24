@@ -10,10 +10,10 @@ using UnityEngine.AI;
 /// </summary>
 public class Door : MonoBehaviour
 {
-    [Tooltip("Bu kapıyı açan anahtarın numarası. DungeonBuilder dolduruyor.")]
+    [Tooltip("Number of the key that opens this door. Filled in by DungeonBuilder.")]
     public int keyId;
 
-    [Tooltip("Kapalıyken görünen gövde; boşsa ilk çocuk kullanılır")]
+    [Tooltip("Body shown while closed; the first child is used if empty")]
     public GameObject visual;
 
     private NavMeshObstacle obstacle;

@@ -9,7 +9,7 @@ using UnityEngine;
 /// </summary>
 public static class DungeonPhoto
 {
-    const string Menu = "Tools/PCG/Zindanin Resmini Cek (Play sirasinda)";
+    const string Menu = "Tools/PCG/Photograph Dungeon (in Play mode)";
     const int Width = 1600, Height = 900;
 
     [MenuItem(Menu, true)]
@@ -20,25 +20,25 @@ public static class DungeonPhoto
     {
         var builder = Object.FindFirstObjectByType<DungeonBuilder>();
         Camera cam = Camera.main;
-        if (builder == null || builder.Current == null || cam == null) { Debug.LogWarning("[PCG] Çekilecek zindan yok."); return; }
+        if (builder == null || builder.Current == null || cam == null) { Debug.LogWarning("[PCG] No dungeon to photograph."); return; }
 
         Transform t = cam.transform;
         Vector3 oldPos = t.position;
         Quaternion oldRot = t.rotation;
         float oldFar = cam.farClipPlane;
 
-        Save(cam, "zindan-oyun.png");
+        Save(cam, "dungeon-game.png");
 
         cam.farClipPlane = 500f;
         cam.aspect = (float)Width / Height;
         FrameWholeMap(cam, builder);
-        Save(cam, "zindan-harita.png");
+        Save(cam, "dungeon-map.png");
 
         var dresser = builder.GetComponent<DungeonDresser>();
         if (dresser != null && dresser.IsThemed)
         {
             dresser.SetThemed(false);
-            Save(cam, "zindan-harita-sade.png");
+            Save(cam, "dungeon-map-plain.png");
             dresser.SetThemed(true);
         }
         cam.ResetAspect();
@@ -98,6 +98,6 @@ public static class DungeonPhoto
         Object.DestroyImmediate(tex);
         rt.Release();
         Object.DestroyImmediate(rt);
-        Debug.Log("[PCG] Resim yazıldı: Screenshots/" + file);
+        Debug.Log("[PCG] Image saved: Screenshots/" + file);
     }
 }

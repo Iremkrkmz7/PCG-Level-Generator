@@ -12,15 +12,15 @@ public class LevelManager : MonoBehaviour
     public DungeonBuilder builder;
     public GameObject winText;
 
-    [Tooltip("Boş bırakılırsa her oyunda rastgele seed")]
+    [Tooltip("Random seed every game if empty")]
     public string seedText = "";
     public int levelCount = 4;
     public GeneratorConfig baseConfig = new GeneratorConfig();
 
-    [Header("Debug tuşları")]
-    [Tooltip("Çıkışa gitmeden sonraki level'a atla")]
+    [Header("Debug keys")]
+    [Tooltip("Skip to the next level without reaching the exit")]
     public KeyCode nextLevelKey = KeyCode.N;
-    [Tooltip("Bu level'ı aynı seed'le yeniden üret")]
+    [Tooltip("Rebuild this level with the same seed")]
     public KeyCode restartLevelKey = KeyCode.R;
 
     public int CurrentLevel { get; private set; }
@@ -170,7 +170,7 @@ public class LevelManager : MonoBehaviour
         Searching = false;
         Time.timeScale = 1f;
         if (task.IsFaulted) { Debug.LogException(task.Exception); yield break; }
-        if (task.Result == null) { Debug.LogWarning("[PCG] Arama geçerli harita bulamadı"); yield break; }
+        if (task.Result == null) { Debug.LogWarning("[PCG] The search found no valid map"); yield break; }
 
         Found = task.Result;
         Open(level, Found.Config, Found.Seed);
@@ -203,6 +203,6 @@ public class LevelManager : MonoBehaviour
     {
         if (winText != null) winText.SetActive(true);
         Time.timeScale = 0f;
-        Debug.Log("[WIN] Tüm leveller tamamlandı! Toplanan ödül: " + CoinsCollected);
+        Debug.Log("[WIN] All levels completed! Rewards: " + CoinsCollected);
     }
 }

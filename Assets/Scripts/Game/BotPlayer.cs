@@ -16,9 +16,9 @@ public class BotPlayer : MonoBehaviour
 {
     public KeyCode toggleKey = KeyCode.B;
     public BotConfig config = new BotConfig();
-    [Tooltip("Yolun kaç hücre ilerisi hedeflensin (küçükse dur-kalk yapar)")]
+    [Tooltip("How many cells ahead to aim (too small makes the bot stutter)")]
     public int lookAhead = 2;
-    [Tooltip("En geç bu kadar saniyede bir yolu yeniden düşünür")]
+    [Tooltip("Replans the route at least this often, in seconds")]
     public float replanInterval = 0.3f;
 
     public bool Playing { get; private set; }
@@ -137,7 +137,7 @@ public class BotPlayer : MonoBehaviour
     void OnGUI()
     {
         if (!Playing && measuring == null) return;
-        string text = measuring ?? "BOT OYNUYOR (" + toggleKey + ": bırak)";
+        string text = measuring ?? "BOT IS PLAYING (" + toggleKey + ": stop)";
         GUI.Box(new Rect(Screen.width * 0.5f - 220f, 8f, 440f, 26f), text);
     }
 
@@ -152,13 +152,13 @@ public class BotPlayer : MonoBehaviour
     {
         LevelManager lm = LevelManager.Instance;
         GeneratorConfig cfg = lm.baseConfig.ForLevel(0);
-        var rows = new StringBuilder("| Seed | Oyunda | Simülasyonda | Süre: oyun / sim | Görülme: oyun / sim |\n|---|---|---|---|---|\n");
+        var rows = new StringBuilder("| Seed | In game | In simulation | Time: game / sim | Times seen: game / sim |\n|---|---|---|---|---|\n");
         int same = 0, gameWins = 0, simWins = 0, bothWon = 0;
         float ratio = 0f;
 
         for (int i = 1; i <= maps; i++)
         {
-            measuring = "ÖLÇÜM: harita " + i + " / " + maps + " (hepsi 1. seviye)";
+            measuring = "MEASURING: map " + i + " / " + maps + " (all level 1)";
             lm.ApplySeed(i.ToString());
             Time.timeScale = speed;
             SetPlaying(true);
@@ -187,11 +187,11 @@ public class BotPlayer : MonoBehaviour
             if (game == BotOutcome.Finished) gameWins++;
             if (sim.Outcome == BotOutcome.Finished) simWins++;
             if (game == BotOutcome.Finished && sim.Outcome == BotOutcome.Finished) { bothWon++; ratio += seconds / sim.Seconds; }
-            rows.AppendFormat(CultureInfo.InvariantCulture, "| {0} | {1} | {2} | {3:F1} / {4:F1} sn | {5} / {6} |\n",
+            rows.AppendFormat(CultureInfo.InvariantCulture, "| {0} | {1} | {2} | {3:F1} / {4:F1} s | {5} / {6} |\n",
                 i, Name(game), Name(sim.Outcome), seconds, sim.Seconds, seen, sim.TimesSeen);
 
             string head = string.Format(CultureInfo.InvariantCulture,
-                "Aynı sonuç: {0}/{1}. Bitirme: oyunda {2}, simülasyonda {3}. İkisinde de biten haritalarda oyun süresi simülasyonun {4:F2} katı.\n\n",
+                "Same outcome: {0}/{1}. Finished: {2} in game, {3} in simulation. On maps finished in both, game time is {4:F2}x the simulated time.\n\n",
                 same, i, gameWins, simWins, bothWon == 0 ? 0f : ratio / bothWon);
             report(head + rows, i == maps);
         }
@@ -201,6 +201,6 @@ public class BotPlayer : MonoBehaviour
 
     static string Name(BotOutcome o)
     {
-        return o == BotOutcome.Finished ? "bitirdi" : o == BotOutcome.Caught ? "yakalandı" : o == BotOutcome.Stuck ? "takıldı" : "süre doldu";
+        return o == BotOutcome.Finished ? "finished" : o == BotOutcome.Caught ? "caught" : o == BotOutcome.Stuck ? "stuck" : "timed out";
     }
 }

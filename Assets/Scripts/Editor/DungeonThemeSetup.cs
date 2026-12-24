@@ -15,12 +15,12 @@ public static class DungeonThemeSetup
     const string WallCorePath = "Assets/Materials/M_DungeonWallCore.mat";
     const string ThemePath = "Assets/Resources/" + DungeonTheme.ResourceName + ".asset";
 
-    [MenuItem("Tools/PCG/Zindan Gorunumunu Kur", false, 40)]
+    [MenuItem("Tools/PCG/Set Up Dungeon Theme", false, 40)]
     public static void Setup()
     {
         var meshes = new Dictionary<string, Mesh>();
         foreach (Mesh m in AssetDatabase.LoadAllAssetsAtPath(Fbx).OfType<Mesh>()) meshes[m.name] = m;
-        if (meshes.Count == 0) { Debug.LogError("[PCG] Model paketi bulunamadı: " + Fbx); return; }
+        if (meshes.Count == 0) { Debug.LogError("[PCG] Model pack not found: " + Fbx); return; }
 
         if (!AssetDatabase.IsValidFolder("Assets/Resources")) AssetDatabase.CreateFolder("Assets", "Resources");
         var theme = AssetDatabase.LoadAssetAtPath<DungeonTheme>(ThemePath);
@@ -48,7 +48,7 @@ public static class DungeonThemeSetup
 
         EditorUtility.SetDirty(theme);
         AssetDatabase.SaveAssets();
-        Debug.Log("[PCG] Zindan görünümü hazır (" + meshes.Count + " model). Play'de G tuşu sade görünüme geçirir.");
+        Debug.Log("[PCG] Dungeon theme ready (" + meshes.Count + " models). Press G in Play mode for the plain view.");
     }
 
     static Mesh[] All(Dictionary<string, Mesh> meshes, params string[] names)
@@ -59,7 +59,7 @@ public static class DungeonThemeSetup
     static Mesh Get(Dictionary<string, Mesh> meshes, string name)
     {
         Mesh m;
-        if (!meshes.TryGetValue(name, out m)) Debug.LogWarning("[PCG] Pakette model yok: " + name);
+        if (!meshes.TryGetValue(name, out m)) Debug.LogWarning("[PCG] Model missing from the pack: " + name);
         return m;
     }
 

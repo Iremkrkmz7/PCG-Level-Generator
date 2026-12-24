@@ -9,7 +9,7 @@ using UnityEngine;
 /// </summary>
 public class Key : MonoBehaviour
 {
-    [Tooltip("Hangi kapıyı açtığı. DungeonBuilder spawn verisinden dolduruyor.")]
+    [Tooltip("Which door it opens. Filled in by DungeonBuilder from the spawn data.")]
     public int keyId;
 
     void OnTriggerEnter(Collider other)

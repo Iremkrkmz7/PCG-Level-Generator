@@ -17,22 +17,22 @@ using UnityEngine.UI;
 [DisallowMultipleComponent]
 public class DungeonDebugUI : MonoBehaviour
 {
-    [Tooltip("Paneli açıp kapatan tuş")]
+    [Tooltip("Key that shows or hides the panel")]
     public KeyCode toggleKey = KeyCode.F1;
 
-    [Tooltip("Boş bırakılırsa LevelManager.Instance kullanılır")]
+    [Tooltip("Uses LevelManager.Instance if empty")]
     public LevelManager level;
 
-    [Tooltip("Panel açılışta görünür olsun mu")]
+    [Tooltip("Show the panel at start")]
     public bool visibleOnStart = true;
 
-    [Tooltip("Yüksek DPI ekranda panel küçük kalıyorsa büyüt (1 = piksel birebir, en net)")]
+    [Tooltip("Increase if the panel is too small on a high DPI screen (1 = pixel perfect, sharpest)")]
     public float uiScale = 1f;
 
-    [Tooltip("Aşama görselleştiricide saniye başına adım")]
+    [Tooltip("Steps per second in the stage viewer")]
     public float stepsPerSecond = 1.5f;
 
-    [Tooltip("Harita altindaki renk aciklamasini acip kapatan tus")]
+    [Tooltip("Key that shows or hides the legend under the map")]
     public KeyCode legendKey = KeyCode.L;
 
     private GameObject canvasObject;
@@ -107,7 +107,7 @@ public class DungeonDebugUI : MonoBehaviour
 
         if (d == null || d.Steps.Count == 0)
         {
-            stepLabel.text = "Asama yakalama kapali"
+            stepLabel.text = "Step capture is off"
                              + System.Environment.NewLine + "(Base Config > Capture Steps)";
             mapImage.texture = null;
             mapImage.enabled = false;
@@ -121,7 +121,7 @@ public class DungeonDebugUI : MonoBehaviour
             if (playTimer >= 1f) { playTimer = 0f; stepIndex++; }
         }
 
-        // Yeni harita üretilince baştan başla
+        // Generate new mapilince baştan başla
         if (d != shownMap) { shownMap = d; mission = MissionOf(d); stepIndex = 0; shownStep = -1; }
 
         int count = d.Steps.Count;
@@ -155,7 +155,7 @@ public class DungeonDebugUI : MonoBehaviour
         UpdatePlayerDot(lm, d);
 
         stepLabel.text = step.Name + "   (" + (stepIndex + 1) + "/" + count + ")"
-                         + (showRegions ? "   bolge: " + regionCount : "");
+                         + (showRegions ? "   regions: " + regionCount : "");
     }
 
     /// <summary>
@@ -165,7 +165,7 @@ public class DungeonDebugUI : MonoBehaviour
     {
         LevelManager lm = Level;
         Dungeon d = (lm != null && lm.builder != null) ? lm.builder.Current : null;
-        if (d == null) { stepLabel.text = "LevelManager yok"; return; }
+        if (d == null) { stepLabel.text = "No LevelManager"; return; }
 
         if (d != shownMap) { shownMap = d; mission = MissionOf(d); stepIndex = 0; shownStep = -1; }
 
@@ -180,9 +180,9 @@ public class DungeonDebugUI : MonoBehaviour
         mapImage.texture = mapTexture;
         mapImage.enabled = true;
 
-        stepLabel.text = "Gorev grafi   dugum " + mission.Nodes.Count
-                       + "   hazine " + mission.CountOf(NodeKind.Treasure)
-                       + "   cozulebilir " + (mission.IsSolvable() ? "EVET" : "HAYIR");
+        stepLabel.text = "Mission graph   nodes " + mission.Nodes.Count
+                       + "   treasure " + mission.CountOf(NodeKind.Treasure)
+                       + "   solvable " + (mission.IsSolvable() ? "YES" : "NO");
     }
 
 
@@ -273,48 +273,48 @@ public class DungeonDebugUI : MonoBehaviour
     void Refresh()
     {
         LevelManager lm = Level;
-        if (lm == null || lm.builder == null) { headerText.text = "LevelManager yok"; return; }
+        if (lm == null || lm.builder == null) { headerText.text = "No LevelManager"; return; }
 
         Dungeon d = lm.builder.Current;
-        string where = lm.Custom != null ? "Kendi ayarın: harita " + (lm.CurrentLevel + 1)
+        string where = lm.Custom != null ? "Your settings: map " + (lm.CurrentLevel + 1)
                                          : "Level " + (lm.CurrentLevel + 1) + " / " + lm.levelCount;
         headerText.text = where +
                           "\nRun seed: " + lm.RunSeed +
-                          "\nToplanan ödül: " + lm.CoinsCollected +
-                          "   anahtar: " + lm.KeysCollected;
+                          "\nRewards: " + lm.CoinsCollected +
+                          "   keys: " + lm.KeysCollected;
 
         SearchResult found = lm.Found;
-        searchText.text = lm.Searching ? "Aranıyor... aday " + lm.SearchTried + " / en çok " + lm.baseConfig.SearchCandidates
+        searchText.text = lm.Searching ? "Searching... candidate " + lm.SearchTried + " / max " + lm.baseConfig.SearchCandidates
             : found == null ? ""
-            : "İstenen %" + Mathf.RoundToInt(found.Wanted * 100f) + "   ölçülen %" + Mathf.RoundToInt(found.Measured * 100f)
-              + "\n" + found.Bots + " bottan " + found.Caught + " tanesi yakalandı, " + found.Tried + " aday denendi";
+            : "Wanted " + Mathf.RoundToInt(found.Wanted * 100f) + "%   measured " + Mathf.RoundToInt(found.Measured * 100f) + "%"
+              + "\n" + found.Caught + " of " + found.Bots + " bots caught, " + found.Tried + " candidates tried";
 
-        if (d == null) { metricsText.text = "(harita yok)"; validationText.text = ""; return; }
+        if (d == null) { metricsText.text = "(no map)"; validationText.text = ""; return; }
 
         DungeonMetrics m = d.Metrics;
         StringBuilder sb = new StringBuilder();
-        sb.Append("Harita       ").Append(d.Width).Append(" x ").Append(d.Height).Append('\n');
-        sb.Append("Oda          ").Append(m.RoomCount).Append('\n');
-        sb.Append("Kenar        ").Append(m.EdgeCount).Append('\n');
-        sb.Append("Döngü        ").Append(m.LoopCount).Append('\n');
-        sb.Append("Kritik yol   ").Append(m.CriticalPathRooms).Append(" oda / ")
-          .Append(m.CriticalPathCells).Append(" hücre\n");
-        sb.Append("Çıkmaz oran  ").Append(m.DeadEndRatio.ToString("P0")).Append('\n');
-        sb.Append("Kaplama      ").Append(m.FloorCoverage.ToString("P1")).Append('\n');
-        sb.Append("Deneme       ").Append(m.Attempts).Append('\n');
-        sb.Append("Üretim       ").Append(m.GenerationMs.ToString("F2")).Append(" ms\n");
+        sb.Append("Map  ").Append(d.Width).Append(" x ").Append(d.Height).Append('\n');
+        sb.Append("Rooms  ").Append(m.RoomCount).Append('\n');
+        sb.Append("Edges  ").Append(m.EdgeCount).Append('\n');
+        sb.Append("Loops  ").Append(m.LoopCount).Append('\n');
+        sb.Append("Critical path  ").Append(m.CriticalPathRooms).Append(" rooms / ")
+          .Append(m.CriticalPathCells).Append(" cells\n");
+        sb.Append("Dead ends  ").Append(Num(m.DeadEndRatio * 100f, "F0")).Append('%').Append('\n');
+        sb.Append("Floor coverage  ").Append(Num(m.FloorCoverage * 100f, "F1")).Append('%').Append('\n');
+        sb.Append("Attempts  ").Append(m.Attempts).Append('\n');
+        sb.Append("Generated in  ").Append(Num(m.GenerationMs, "F2")).Append(" ms\n");
 
         // Doğuş güvenliği: "hemen ölüyorum" sorununu Console'a log basmadan görmek için
         float near = lm.builder.NearestEnemyAtSpawn;
-        sb.Append("En yakın düşman (doğuşta)  ")
-          .Append(near < 0f ? "düşman yok" : near.ToString("F2") + " birim");
+        sb.Append("Nearest enemy at spawn  ")
+          .Append(near < 0f ? "none" : Num(near, "F2") + " units");
         metricsText.text = sb.ToString();
 
         bool valid = d.Validation != null && d.Validation.IsValid;
         validationText.color = valid ? Ok : Bad;
         validationText.text = valid
             ? "VALID"
-            : "GEÇERSİZ\n" + string.Join("\n", d.Validation.Errors.ToArray());
+            : "INVALID\n" + string.Join("\n", d.Validation.Errors.ToArray());
     }
 
     // ---------- arayüzü koddan kur ----------
@@ -327,25 +327,25 @@ public class DungeonDebugUI : MonoBehaviour
                         new Color(0.06f, 0.07f, 0.10f, 0.97f));
 
         float y = -12f;
-        y = AddTitle(panel.transform, y, "PCG — Kontrol Paneli   (" + toggleKey + ")");
+        y = AddTitle(panel.transform, y, "PCG — Control Panel   (" + toggleKey + ")");
         headerText = AddLabel(panel.transform, ref y, 66f, Dim);
 
         y -= 4f;
         seedField = AddInput(panel.transform, ref y);
-        y = AddButton(panel.transform, y, "Kutudaki seed'i uygula  (1. level'dan)", OnApplySeed);
-        y = AddButton(panel.transform, y, "Rastgele seed  (kutuyu yok sayar)", OnRandomSeed);
+        y = AddButton(panel.transform, y, "Apply this seed  (from level 1)", OnApplySeed);
+        y = AddButton(panel.transform, y, "Random seed  (ignores the box)", OnRandomSeed);
 
         var t = new GenerationTarget();
         y -= 6f;
-        y = AddTitle(panel.transform, y, "Kendi haritanı ayarla");
-        difficulty = AddSlider(panel.transform, ref y, "Zorluk", 0f, 100f, t.Difficulty * 100f, "%");
-        rooms = AddSlider(panel.transform, ref y, "Oda sayısı", GenerationTarget.MinRooms, GenerationTarget.MaxRooms, t.Rooms, "");
-        loops = AddSlider(panel.transform, ref y, "Kestirme (en çok)", 0f, GenerationTarget.MaxLoops, t.Loops, "");
-        linearity = AddSlider(panel.transform, ref y, "Düz ilerleme", 0f, 100f, t.Linearity * 100f, "%");
-        AddSmallButton(panel.transform, 12f, y, 174f, "Aynı haritaya uygula", delegate { OnBuildCustom(false); });
-        AddSmallButton(panel.transform, 194f, y, 174f, "Yeni harita üret", delegate { OnBuildCustom(true); });
+        y = AddTitle(panel.transform, y, "Design your own map");
+        difficulty = AddSlider(panel.transform, ref y, "Difficulty", 0f, 100f, t.Difficulty * 100f, "%");
+        rooms = AddSlider(panel.transform, ref y, "Rooms", GenerationTarget.MinRooms, GenerationTarget.MaxRooms, t.Rooms, "");
+        loops = AddSlider(panel.transform, ref y, "Shortcuts (max)", 0f, GenerationTarget.MaxLoops, t.Loops, "");
+        linearity = AddSlider(panel.transform, ref y, "Linearity", 0f, 100f, t.Linearity * 100f, "%");
+        AddSmallButton(panel.transform, 12f, y, 174f, "Apply to this map", delegate { OnBuildCustom(false); });
+        AddSmallButton(panel.transform, 194f, y, 174f, "Generate new map", delegate { OnBuildCustom(true); });
         y -= 34f;
-        y = AddButton(panel.transform, y, "Bu zorlukta harita bul  (bot ölçer)", delegate { if (Level != null) Level.FindCustom(Wanted()); });
+        y = AddButton(panel.transform, y, "Find a map this hard  (bot tested)", delegate { if (Level != null) Level.FindCustom(Wanted()); });
         searchText = AddLabel(panel.transform, ref y, 36f, Ok);
 
         y -= 6f;
@@ -398,12 +398,12 @@ public class DungeonDebugUI : MonoBehaviour
         legendImage.texture = legendTexture;
 
         float y = -500f;
-        AddSmallButton(mapPanel.transform, 12f, y, 92f, "< Geri", delegate { Step(-1); });
-        AddSmallButton(mapPanel.transform, 110f, y, 184f, "Oynat / Duraklat", delegate { playing = !playing; });
-        AddSmallButton(mapPanel.transform, 300f, y, 92f, "İleri >", delegate { Step(1); });
-        AddSmallButton(mapPanel.transform, 12f, y - 34f, 184f, "Bolgeler",
+        AddSmallButton(mapPanel.transform, 12f, y, 92f, "< Back", delegate { Step(-1); });
+        AddSmallButton(mapPanel.transform, 110f, y, 184f, "Play / Pause", delegate { playing = !playing; });
+        AddSmallButton(mapPanel.transform, 300f, y, 92f, "Next >", delegate { Step(1); });
+        AddSmallButton(mapPanel.transform, 12f, y - 34f, 184f, "Regions",
                        delegate { showRegions = !showRegions; shownStep = -1; });
-        AddSmallButton(mapPanel.transform, 208f, y - 34f, 184f, "Gorunum: harita / graf / ikisi",
+        AddSmallButton(mapPanel.transform, 208f, y - 34f, 184f, "View: map / graph / both",
                        delegate { viewMode = (viewMode + 1) % 3; shownStep = -1; });
     }
 
@@ -576,7 +576,7 @@ public class DungeonDebugUI : MonoBehaviour
 
         Text text = MakeText(box.transform, -5f, 22f, 15, Color.white, "");
         text.supportRichText = false;
-        Text placeholder = MakeText(box.transform, -5f, 22f, 15, new Color(1f, 1f, 1f, 0.35f), "seed (ör. ankara)");
+        Text placeholder = MakeText(box.transform, -5f, 22f, 15, new Color(1f, 1f, 1f, 0.35f), "seed (e.g. ankara)");
 
         InputField input = box.AddComponent<InputField>();
         input.textComponent = text;
@@ -589,7 +589,7 @@ public class DungeonDebugUI : MonoBehaviour
     }
 
     /// <summary>Solda ad ve değer, sağda tam sayı adımlı kaydırıcı.</summary>
-    static Slider AddSlider(Transform parent, ref float y, string label, float min, float max, float value, string prefix)
+    static Slider AddSlider(Transform parent, ref float y, string label, float min, float max, float value, string unit)
     {
         Text name = MakeText(parent, y, 22f, 15, Dim, "");
         name.GetComponent<RectTransform>().sizeDelta = new Vector2(170f, 22f);
@@ -620,13 +620,16 @@ public class DungeonDebugUI : MonoBehaviour
         s.wholeNumbers = true;
         s.minValue = min;
         s.maxValue = max;
-        s.onValueChanged.AddListener(delegate(float v) { name.text = label + ": " + prefix + (int)v; });
+        s.onValueChanged.AddListener(delegate(float v) { name.text = label + ": " + (int)v + unit; });
         s.SetValueWithoutNotify(value);
-        name.text = label + ": " + prefix + (int)value;
+        name.text = label + ": " + (int)value + unit;
 
         y -= 26f;
         return s;
     }
+
+    /// <summary>Same number format on every computer, whatever its language.</summary>
+    static string Num(double value, string format) { return value.ToString(format, System.Globalization.CultureInfo.InvariantCulture); }
 
     static RectTransform Bar(Transform parent, string name, float fromX, float toX, float height, Color color)
     {

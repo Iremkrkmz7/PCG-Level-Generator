@@ -74,17 +74,17 @@ namespace PCG.Core
         public static string ToMarkdown(IEnumerable<BotReport> reports)
         {
             var sb = new StringBuilder();
-            sb.Append("| Seviye | Harita | Geçersiz | Bitirdi | Hedef yakalanma | Ölçülen yakalanma | Bitirilemez | Süre (ortanca) | Süre (en yavaş %10) | Görülme | Kovalanarak geçen süre | Gezilen oda | Yakalanan seed örnekleri |\n");
+            sb.Append("| Level | Maps | Invalid | Finished | Target caught | Measured caught | Unfinishable | Time (median) | Time (slowest 10%) | Times seen | Time being chased | Rooms visited | Example caught seeds |\n");
             sb.Append("|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
             foreach (BotReport r in reports)
             {
                 var seeds = new List<string>();
                 foreach (ulong s in r.CaughtSeeds) seeds.Add(s.ToString());
                 sb.AppendFormat(CultureInfo.InvariantCulture,
-                    "| {0} | {1} | {2} | %{3:F1} | {12} | %{4:F1} | {5} | {6:F1} sn | {7:F1} sn+ | {8:F1} | %{9:F0} | %{10:F0} | {11} |\n",
+                    "| {0} | {1} | {2} | {3:F1}% | {12} | {4:F1}% | {5} | {6:F1} s | {7:F1} s+ | {8:F1} | {9:F0}% | {10:F0}% | {11} |\n",
                     r.Label, r.Maps, r.Invalid, r.FinishedShare * 100f, r.CaughtShare * 100f, r.Unfinishable, r.MedianSeconds, r.SlowSeconds,
                     r.TimesSeen, r.ChasedShare * 100f, r.Explored * 100f, seeds.Count == 0 ? "-" : string.Join(", ", seeds.ToArray()),
-                    r.TargetCaught < 0f ? "-" : string.Format(CultureInfo.InvariantCulture, "%{0:F0}", r.TargetCaught * 100f));
+                    r.TargetCaught < 0f ? "-" : string.Format(CultureInfo.InvariantCulture, "{0:F0}%", r.TargetCaught * 100f));
             }
             return sb.ToString();
         }

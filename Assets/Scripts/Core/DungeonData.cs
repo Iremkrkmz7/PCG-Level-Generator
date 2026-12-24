@@ -150,11 +150,11 @@ namespace PCG.Core
         public System.Collections.Generic.List<EnemyType> EnemyTypes =
             new System.Collections.Generic.List<EnemyType>
             {
-                new EnemyType { Name = "Kucuk",  Cost = 1, Weight = 1.5f, MinDepth = 0,
+                new EnemyType { Name = "Small",  Cost = 1, Weight = 1.5f, MinDepth = 0,
                                 SizeScale = 0.75f, SpeedScale = 1.25f, DetectionBonus = 0f },
                 new EnemyType { Name = "Normal", Cost = 2, Weight = 2f, MinDepth = 1,
                                 SizeScale = 1f,    SpeedScale = 1f,    DetectionBonus = 1f },
-                new EnemyType { Name = "Agir",   Cost = 4, Weight = 1f, MinDepth = 2,
+                new EnemyType { Name = "Heavy",  Cost = 4, Weight = 1f, MinDepth = 2,
                                 SizeScale = 1.4f,  SpeedScale = 0.7f,  DetectionBonus = 2f },
             };
 

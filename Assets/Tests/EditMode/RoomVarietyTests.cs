@@ -73,8 +73,8 @@ public class RoomVarietyTests
                 Cell start = d.StartRoom.Center;
                 float dx = s.Cell.X - start.X, dy = s.Cell.Y - start.Y;
                 float sight = cfg.EnemyDetectionBase + s.Tier + type.DetectionBonus;
-                Assert.Greater(dx * dx + dy * dy, sight * sight, "seed " + d.Seed + ": düşman başlangıcı görüyor");
+                Assert.Greater(dx * dx + dy * dy, sight * sight, "seed " + d.Seed + ": an enemy sees the start");
             }
-        Assert.AreEqual(cfg.EnemyTypes.Count, seen.Count, "Hiç çıkmayan düşman tipi var");
+        Assert.AreEqual(cfg.EnemyTypes.Count, seen.Count, "Some enemy type never appears");
     }
 }

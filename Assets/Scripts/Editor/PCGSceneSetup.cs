@@ -20,7 +20,7 @@ public static class PCGSceneSetup
     const string PrefabDir = "Assets/Prefabs";
     const string MatDir = "Assets/Materials";
 
-    [MenuItem("Tools/PCG/Sahneyi Kur", false, 1)]
+    [MenuItem("Tools/PCG/Set Up Scene", false, 1)]
     public static void SetupScene()
     {
         EnsureFolder("Prefabs");
@@ -85,8 +85,8 @@ public static class PCGSceneSetup
 
         AssetDatabase.SaveAssets();
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
-        Debug.Log("[PCG] Sahne kuruldu. Ctrl+S ile kaydet, sonra Play'e bas. Seed = \""
-                  + level.seedText + "\" (LevelManager'da degistirilebilir).");
+        Debug.Log("[PCG] Scene is ready. Save with Ctrl+S, then press Play. Seed = \""
+                  + level.seedText + "\" (change it on LevelManager).");
         Selection.activeGameObject = dungeonGo;
     }
 
@@ -255,7 +255,7 @@ public static class PCGSceneSetup
         Need<GraphicRaycaster>(canvasGo);
 
         gameOverText = Label(canvasGo, "GameOverText", "GAME OVER", new Color(1f, 0.3f, 0.3f));
-        winText = Label(canvasGo, "WinText", "KAZANDIN!", new Color(0.4f, 1f, 0.5f));
+        winText = Label(canvasGo, "WinText", "YOU WIN!", new Color(0.4f, 1f, 0.5f));
     }
 
     static GameObject Label(GameObject parent, string name, string body, Color c)

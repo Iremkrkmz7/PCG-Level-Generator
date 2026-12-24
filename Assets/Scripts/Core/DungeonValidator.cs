@@ -10,37 +10,37 @@ namespace PCG.Core
             var rep = new ValidationReport();
 
             if (d.Rooms.Count < cfg.MinRooms)
-                rep.Errors.Add("Yetersiz oda: " + d.Rooms.Count + " < " + cfg.MinRooms);
+                rep.Errors.Add("Too few rooms: " + d.Rooms.Count + " < " + cfg.MinRooms);
             if (d.StartRoom == null || d.BossRoom == null)
             {
-                rep.Errors.Add("Start veya Boss odası yok");
+                rep.Errors.Add("No Start or Boss room");
                 return rep;
             }
             if (d.StartRoomId == d.BossRoomId)
-                rep.Errors.Add("Start ve Boss aynı oda");
+                rep.Errors.Add("Start and Boss are the same room");
 
             // Flood fill: Start merkezinden yürünebilir tüm hücreler
             int[,] dist = DistanceField(d, d.StartRoom.Center);
 
             // 1) Oyuncu çıkışa ulaşabiliyor mu?
             var boss = d.BossRoom.Center;
-            if (dist[boss.X, boss.Y] < 0) rep.Errors.Add("Boss/çıkış odasına yol yok");
+            if (dist[boss.X, boss.Y] < 0) rep.Errors.Add("No path to the Boss/exit room");
 
             // 2) Erişilemeyen yürünebilir alan kaldı mı?
             int unreachable = 0;
             for (int x = 0; x < d.Width; x++)
                 for (int y = 0; y < d.Height; y++)
                     if (d.IsWalkable(x, y) && dist[x, y] < 0) unreachable++;
-            if (unreachable > 0) rep.Errors.Add("Erişilemeyen hücre sayısı: " + unreachable);
+            if (unreachable > 0) rep.Errors.Add("Unreachable cells: " + unreachable);
 
             // 3) Tüm spawn'lar erişilebilir mi, Start odasında düşman var mı?
             var s = d.StartRoom;
             foreach (var sp in d.Spawns)
             {
                 if (dist[sp.Cell.X, sp.Cell.Y] < 0)
-                    rep.Errors.Add(sp.Kind + " erişilemez konumda " + sp.Cell);
+                    rep.Errors.Add(sp.Kind + " is unreachable at " + sp.Cell);
                 if (sp.Kind == SpawnKind.Enemy && sp.RoomId == s.Id)
-                    rep.Errors.Add("Başlangıç odasında düşman var");
+                    rep.Errors.Add("Enemy in the start room");
             }
 
             // 4) Zorluk monoton mu? Boss en derin oda olmalı.
@@ -51,7 +51,7 @@ namespace PCG.Core
             if (cfg.Mode == GenerationMode.Classic)
                 foreach (var r in d.Rooms)
                     if (r.Depth > d.BossRoom.Depth)
-                        rep.Errors.Add("Boss'tan daha derin oda var: " + r.Id);
+                        rep.Errors.Add("Room deeper than the Boss: " + r.Id);
 
             // Oda tipi kuralları (derinlik, yasak komşu): üreticiyle aynı tablo
             RoomRules.Validate(d, cfg.RoomRules, rep);
@@ -90,11 +90,11 @@ namespace PCG.Core
 
             foreach (var sp in d.Spawns)
                 if (sp.Kind == SpawnKind.Key && !keys.Contains(sp.KeyId))
-                    rep.Errors.Add("Anahtar #" + sp.KeyId + " kapılar kapalıyken erişilemez");
+                    rep.Errors.Add("Key #" + sp.KeyId + " is unreachable while the doors are closed");
 
             var boss = d.BossRoom.Center;
             if (!seen[boss.X, boss.Y])
-                rep.Errors.Add("Boss'a kilit-anahtar zinciriyle ulaşılamıyor");
+                rep.Errors.Add("Boss cannot be reached through the lock and key chain");
 
             // Anahtar gerçekten gerekli mi: o tek anahtar eksikken Boss'a varılamamalı
             foreach (var sp in d.Spawns)
@@ -103,7 +103,7 @@ namespace PCG.Core
                 var others = new HashSet<int>(doorKey.Values);
                 others.Remove(sp.KeyId);
                 if (ReachableWithKeys(d, others, doorKey)[boss.X, boss.Y])
-                    rep.Errors.Add("Anahtar #" + sp.KeyId + " gereksiz: kapının etrafından dolaşılabiliyor");
+                    rep.Errors.Add("Key #" + sp.KeyId + " is not needed: the door can be bypassed");
             }
         }
 

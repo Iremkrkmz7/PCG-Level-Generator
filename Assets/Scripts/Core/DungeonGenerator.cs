@@ -63,20 +63,20 @@ namespace PCG.Core
             // gerçek oda zeminleri olsun. Bölge görselleştirmesi ancak böyle anlam kazanıyor:
             // 12 ayrı bölge -> koridorlar açılınca 1 bölge.
             CarveRooms(d);
-            Capture(d, "1. Odalar");
+            Capture(d, "1. Rooms");
 
             ConnectRooms(d, rng.Fork("edges"));          // içinde Delaunay/MST/Döngü yakalanıyor
             Carve(d, rng.Fork("carve"));
-            Capture(d, "5. Koridorlar (A*)");
+            Capture(d, "5. Corridors (A*)");
 
             AssignRoomTypes(d, rng.Fork("types"));
-            Capture(d, "6. Oda tipleri");
+            Capture(d, "6. Room types");
 
             BuildWalls(d);
-            Capture(d, "7. Duvarlar");
+            Capture(d, "7. Walls");
 
             Populate(d, rng.Fork("population"));
-            Capture(d, "8. Yerleşim");
+            Capture(d, "8. Placement");
             return d;
         }
 
@@ -97,7 +97,7 @@ namespace PCG.Core
             TagTypesFromMission(d);
             PickShapes(d, rng.Fork("shapes"));
             CarveRooms(d);
-            Capture(d, "1. Odalar (graf yerleşimi)");
+            Capture(d, "1. Rooms (graph layout)");
 
             // Kenarlar doğrudan graftan: graf kenarı olmayan odalar arasında koridor yok
             var used = new HashSet<long>();
@@ -107,7 +107,7 @@ namespace PCG.Core
                 AddEdge(d, new Edge(e.From, e.To,
                         Manhattan(d.Rooms[e.From].Center, d.Rooms[e.To].Center)), used);
             }
-            Capture(d, "2. Graf kenarlari");
+            Capture(d, "2. Graph edges");
 
             CarveMissionCorridors(d);
 
@@ -115,16 +115,16 @@ namespace PCG.Core
             // çıkıyordu; aradaki adımlarda "kapı var ama anahtar yok" görünüyor ve
             // haritanın çözülemez olduğu izlenimi veriyordu.
             PlaceKeys(d);
-            Capture(d, "3. Koridorlar (A*), kapi ve anahtar");
+            Capture(d, "3. Corridors (A*), door and key");
 
             AssignTypesFromMission(d);
-            Capture(d, "4. Oda tipleri");
+            Capture(d, "4. Room types");
 
             BuildWalls(d);
-            Capture(d, "5. Duvarlar");
+            Capture(d, "5. Walls");
 
             Populate(d, rng.Fork("population"));
-            Capture(d, "6. Yerlesim");
+            Capture(d, "6. Placement");
             return d;
         }
 
@@ -325,7 +325,7 @@ namespace PCG.Core
             if (all.Count == 0) all = CompleteGraph(d, n);
 
             d.CandidateEdges.AddRange(all);
-            Capture(d, "2. Delaunay adayları");
+            Capture(d, "2. Delaunay candidates");
 
             // Prim: her adımda ağaca en kısa kenarla yeni oda ekle
             var inTree = new bool[n];
@@ -379,7 +379,7 @@ namespace PCG.Core
                 AddEdge(d, e, used);
             }
 
-            Capture(d, "4. Döngü kenarları");
+            Capture(d, "4. Loop edges");
         }
 
         /// <summary>Delaunay kullanılamadığında yedek aday kümesi: bütün oda çiftleri.</summary>

@@ -307,7 +307,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: KAZANDIN!
+  m_Text: YOU WIN!
 --- !u!222 &358712989
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -954,7 +954,7 @@ MonoBehaviour:
     EmptyCellCost: 10
     ParallelCorridorPenalty: 8
     ForeignRoomCost: 60
-    TreasureRooms: 2
+    LockedSideCost: 300
     MaxGenerationRetries: 10
     CaptureSteps: 1
     Mode: 1
@@ -965,11 +965,43 @@ MonoBehaviour:
       Cycles: 1
       SideBranches: 2
       TreasureCount: 1
+    RoomRules:
+    - Type: 2
+      MinDepth: 2
+      MaxCount: 1
+      ForbiddenNeighbors: 01000000
+    - Type: 3
+      MinDepth: 2
+      MaxCount: 2
+      ForbiddenNeighbors: 0100000002000000
     EnemyBase: 0
     EnemyPerDifficulty: 2.5
     EnemyDetectionBase: 4
     EnemySpeed: 2.2
     CellsPerEnemy: 12
+    EnemyTypes:
+    - Name: Small
+      Cost: 1
+      Weight: 1.5
+      MinDepth: 0
+      SizeScale: 0.75
+      SpeedScale: 1.25
+      DetectionBonus: 0
+    - Name: Normal
+      Cost: 2
+      Weight: 2
+      MinDepth: 1
+      SizeScale: 1
+      SpeedScale: 1
+      DetectionBonus: 1
+    - Name: Heavy
+      Cost: 4
+      Weight: 1
+      MinDepth: 2
+      SizeScale: 1.4
+      SpeedScale: 0.7
+      DetectionBonus: 2
+    EnemyBudgetScale: 1.5
     EnemyGuardMargin: 2
     MinEnemyDistanceFromStart: 12
   nextLevelKey: 110

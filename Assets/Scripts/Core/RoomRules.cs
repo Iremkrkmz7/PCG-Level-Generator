@@ -52,11 +52,11 @@ namespace PCG.Core
         private static string Violation(Dungeon d, Room room, RoomRule rule)
         {
             if (room.Depth < rule.MinDepth)
-                return rule.Type + " odası çok yakın: derinlik " + room.Depth + " < " + rule.MinDepth;
+                return rule.Type + " room is too close: depth " + room.Depth + " < " + rule.MinDepth;
 
             foreach (int nb in room.Neighbors)
                 if (rule.ForbiddenNeighbors.Contains(d.Rooms[nb].Type))
-                    return rule.Type + " odası " + d.Rooms[nb].Type + " odasına komşu";
+                    return rule.Type + " room is next to " + d.Rooms[nb].Type + " room";
             return null;
         }
     }

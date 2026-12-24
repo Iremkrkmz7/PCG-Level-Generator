@@ -26,7 +26,7 @@ public static class PCGExport
 
     // ---------- 1) Galeri: 16 seed, 4x4 ----------
 
-    [MenuItem("Tools/PCG/Galeri Ver (16 seed)", false, 20)]
+    [MenuItem("Tools/PCG/Export Gallery (16 seeds)", false, 20)]
     public static void ExportGallery()
     {
         const int cols = 4, rows = 4, cell = 240, pad = 12, labelH = 14;
@@ -65,32 +65,32 @@ public static class PCGExport
             Object.DestroyImmediate(tex);
 
             // Her haritanın kendi sayıları: çeşitliliğin gerçek olduğunu burada görüyorsun
-            string label = "SEED " + seed + "  DONGU " + m.LoopCount + "  YOL " + m.CriticalPathCells;
+            string label = "SEED " + seed + "  LOOPS " + m.LoopCount + "  PATH " + m.CriticalPathCells;
             Text(px, w, h, label, x0 + 2, y0 - labelH + 2, 1,
                  d.Validation.IsValid ? Sub : Fail, cell);
         }
 
         // Başlık: görselin iddiası
-        Text(px, w, h, "PROCEDURAL LEVEL GENERATION - 16 SEED, 16 HARITA",
+        Text(px, w, h, "PROCEDURAL LEVEL GENERATION - 16 SEEDS, 16 MAPS",
              pad, h - 30, 3, Title, w - pad * 2);
-        Text(px, w, h, "AYNI KOD, AYNI KURALLAR. HEPSI DOGRULAMADAN GECTI: " +
-                       (16 - invalid) + "/16 GECERLI",
+        Text(px, w, h, "SAME CODE, SAME RULES. PASSED VALIDATION: " +
+                       (16 - invalid) + "/16",
              pad, h - 52, 2, invalid == 0 ? Good : Fail, w - pad * 2);
-        Text(px, w, h, "DEGISEN: DONGU " + minLoop + "-" + maxLoop +
-                       "   KRITIK YOL " + minPath + "-" + maxPath + " HUCRE" +
-                       "   SABIT: ODA SAYISI 12",
+        Text(px, w, h, "VARIES: LOOPS " + minLoop + "-" + maxLoop +
+                       "   CRITICAL PATH " + minPath + "-" + maxPath + " CELLS" +
+                       "   FIXED: 12 ROOMS",
              pad, h - 72, 2, Sub, w - pad * 2);
 
         // Alt açıklama: DungeonMapTexture.RenderLegend ile ÇİZİCİYLE AYNI kaynaktan.
         // Elle yazılan satır renkler değişince eskiyordu ve yanlış bilgi veriyordu.
         BlitLegend(px, w, h, pad, 10, w - pad * 2, 66);
 
-        Save(px, w, h, "galeri_16_seed.png");
+        Save(px, w, h, "gallery_16_seeds.png");
     }
 
     // ---------- 2) Doğrulama demosu ----------
 
-    [MenuItem("Tools/PCG/Dogrulama Demosu", false, 21)]
+    [MenuItem("Tools/PCG/Validation Demo", false, 21)]
     public static void ExportValidationDemo()
     {
         var cfg = new GeneratorConfig();
@@ -114,11 +114,11 @@ public static class PCGExport
 
         if (ok == null)
         {
-            Debug.LogWarning("[PCG] İlk 20 seed'de haritayı bölen tek bir koridor bulunamadı.");
+            Debug.LogWarning("[PCG] No single corridor splits the map in the first 20 seeds.");
             return;
         }
 
-        Texture2D a = DungeonMapTexture.Render(ok.Snapshot("gecerli"), ok.Width, ok.Height, 400, null, -1, false, true);
+        Texture2D a = DungeonMapTexture.Render(ok.Snapshot("valid"), ok.Width, ok.Height, 400, null, -1, false, true);
 
         ok.Tiles[cut.X, cut.Y] = Tile.Wall;                     // koridoru kapat
         int broken;
@@ -126,36 +126,36 @@ public static class PCGExport
         int startRegion = DungeonRegions.At(regions, ok.StartRoom.Center);
         ValidationReport rep = DungeonValidator.Validate(ok, cfg);
 
-        Texture2D b = DungeonMapTexture.Render(ok.Snapshot("kopuk"), ok.Width, ok.Height, 400,
+        Texture2D b = DungeonMapTexture.Render(ok.Snapshot("broken"), ok.Width, ok.Height, 400,
                                                regions, startRegion, false, true);
 
         Dungeon again = new DungeonGenerator(cfg).Generate(usedSeed + 1000);
-        Texture2D c = DungeonMapTexture.Render(again.Snapshot("yeniden"), again.Width, again.Height, 400, null, -1, false, true);
+        Texture2D c = DungeonMapTexture.Render(again.Snapshot("retry"), again.Width, again.Height, 400, null, -1, false, true);
 
         string err = rep.Errors.Count > 0 ? rep.Errors[0] : "-";
         SaveStrip(new[] { a, b, c },
-                  new[] { "1. URETILEN HARITA", "2. KORIDOR KAPATILDI", "3. YENIDEN URETILDI" },
+                  new[] { "1. GENERATED MAP", "2. CORRIDOR BLOCKED", "3. GENERATED AGAIN" },
                   new[]
                   {
-                      "TEK BOLGE - DOGRULAMA GECTI",
-                      "KOPAN BOLGE KIRMIZI - " + rep.Errors.Count + " HATA",
-                      "TEKRAR GECERLI",
+                      "ONE REGION - VALID",
+                      "CUT-OFF REGION IN RED - " + rep.Errors.Count + " ERRORS",
+                      "VALID AGAIN",
                   },
                   new[] { Good, Fail, Good },
-                  "DOGRULAYICI HARITA OYNANAMAZ HALE GELIRSE YAKALAR VE YENI DENEME ISTER" +
-                  "   -   BOLGE " + before + " -> " + broken,
-                  "dogrulama_once_sonra.png");
+                  "THE VALIDATOR CATCHES UNPLAYABLE MAPS AND ASKS FOR A NEW ATTEMPT" +
+                  "   -   REGIONS " + before + " -> " + broken,
+                  "validation_before_after.png");
 
         Object.DestroyImmediate(a); Object.DestroyImmediate(b); Object.DestroyImmediate(c);
 
-        Debug.Log("[PCG] Doğrulama demosu (seed " + usedSeed + "): (" + cut.X + "," + cut.Y +
-                  ") koridoru kapatıldı. Bölge " + before + " -> " + broken + ". Doğrulayıcı " +
-                  rep.Errors.Count + " hata buldu: " + err);
+        Debug.Log("[PCG] Validation demo (seed " + usedSeed + "): (" + cut.X + "," + cut.Y +
+                  ") corridor blocked. Regions " + before + " -> " + broken + ". The validator found " +
+                  rep.Errors.Count + " errors: " + err);
     }
 
     // ---------- 3) Graf + harita yan yana (Ekran 4) ----------
 
-    [MenuItem("Tools/PCG/Graf + Harita", false, 22)]
+    [MenuItem("Tools/PCG/Graph + Map", false, 22)]
     public static void ExportGraphAndMap()
     {
         const int side = 430, pad = 18, headH = 86, footH = 84, capH = 24;
@@ -174,7 +174,7 @@ public static class PCGExport
             if (hasLock && c.Rooms.Count >= 9) { d = c; break; }
         }
 
-        if (d == null) { Debug.LogWarning("[PCG] Uygun harita bulunamadı."); return; }
+        if (d == null) { Debug.LogWarning("[PCG] No suitable map found."); return; }
 
         Texture2D graph = MissionGraphTexture.Render(d.Mission, side, side);
         Texture2D map = DungeonMapTexture.Render(d.Snapshot("final"), d.Width, d.Height, side,
@@ -188,29 +188,29 @@ public static class PCGExport
         Blit(px, w, h, graph, pad, top);
         Blit(px, w, h, map, pad * 2 + side, top + (side - map.height) / 2);
 
-        Text(px, w, h, "ONCE GOREV GRAFI", pad, top + side + 4, 2, Good, side);
-        Text(px, w, h, "SONRA HARITA", pad * 2 + side, top + side + 4, 2, Good, side);
+        Text(px, w, h, "FIRST THE MISSION GRAPH", pad, top + side + 4, 2, Good, side);
+        Text(px, w, h, "THEN THE MAP", pad * 2 + side, top + side + 4, 2, Good, side);
 
-        Text(px, w, h, "GOREV GRAFI  ->  HARITA", pad, h - 32, 3, Title, w - pad * 2);
+        Text(px, w, h, "MISSION GRAPH  ->  MAP", pad, h - 32, 3, Title, w - pad * 2);
         // İki satır da aynı ölçekte kalsın diye kısa tutuldu; uzun satır otomatik
         // küçülüyor ve yan yana dengesiz duruyordu.
-        Text(px, w, h, "ONCE YAPI KURULUR, SONRA HARITAYA YERLESTIRILIR.",
+        Text(px, w, h, "THE STRUCTURE COMES FIRST, THEN IT IS LAID OUT AS A MAP.",
              pad, h - 54, 2, Sub, w - pad * 2);
-        Text(px, w, h, "SOLDAKI HER DUGUM SAGDA AYNI NUMARALI ODA.",
+        Text(px, w, h, "EACH NODE ON THE LEFT IS THE ROOM WITH THE SAME NUMBER.",
              pad, h - 74, 2, Sub, w - pad * 2);
 
         BlitLegend(px, w, h, pad, 10, w - pad * 2, 66);
 
         Object.DestroyImmediate(graph);
         Object.DestroyImmediate(map);
-        Save(px, w, h, "graf_harita.png");
+        Save(px, w, h, "graph_and_map.png");
 
-        Debug.Log("[PCG] Graf+harita: " + d.Rooms.Count + " oda, seed " + d.Seed);
+        Debug.Log("[PCG] Graph + map: " + d.Rooms.Count + " rooms, seed " + d.Seed);
     }
 
-    // ---------- 4) Bot raporu: 4 seviye, seviye başına 250 harita ----------
+    // ---------- 4) Bot report: 4 seviye, seviye başına 250 harita ----------
 
-    [MenuItem("Tools/PCG/Bot Raporu (1000 harita)", false, 23)]
+    [MenuItem("Tools/PCG/Bot Report (1000 maps)", false, 23)]
     public static void ExportBotReport()
     {
         const int levels = 4, maps = 250;
@@ -224,8 +224,8 @@ public static class PCGExport
                 int done = level * maps;
                 reports.Add(BotReport.Run((level + 1).ToString(), cfg.ForLevel(level), new BotConfig(), maps, i =>
                 {
-                    cancelled = EditorUtility.DisplayCancelableProgressBar("Bot oynuyor",
-                        "Harita " + (done + i) + " / " + levels * maps, (done + i) / (float)(levels * maps));
+                    cancelled = EditorUtility.DisplayCancelableProgressBar("Bot is playing",
+                        "Map " + (done + i) + " / " + levels * maps, (done + i) / (float)(levels * maps));
                     return !cancelled;
                 }));
                 reports[level].TargetCaught = cfg.TargetCaught(level);
@@ -235,9 +235,9 @@ public static class PCGExport
         if (cancelled) return;
 
         Directory.CreateDirectory(OutDir);
-        string path = Path.Combine(OutDir, "bot-raporu.md");
+        string path = Path.Combine(OutDir, "bot-report.md");
         File.WriteAllText(path, BotReport.ToMarkdown(reports));
-        Debug.Log("[PCG] Bot raporu: " + path + "\n" + BotReport.ToMarkdown(reports));
+        Debug.Log("[PCG] Bot report: " + path + "\n" + BotReport.ToMarkdown(reports));
         EditorUtility.RevealInFinder(path);
     }
 
@@ -342,7 +342,7 @@ public static class PCGExport
         File.WriteAllBytes(path, tex.EncodeToPNG());
         Object.DestroyImmediate(tex);
 
-        Debug.Log("[PCG] Yazıldı: " + Path.GetFullPath(path) + "  (" + w + "x" + h + ")");
+        Debug.Log("[PCG] Saved: " + Path.GetFullPath(path) + "  (" + w + "x" + h + ")");
         AssetDatabase.Refresh();
     }
 }

@@ -19,7 +19,7 @@ using UnityEngine.AI;
 /// </summary>
 public class DungeonBuilder : MonoBehaviour
 {
-    [Header("Prefablar")]
+    [Header("Prefabs")]
     public GameObject floorPrefab;      // 1x1 Quad/Plane veya küp
     public GameObject wallPrefab;       // 1x2x1 küp
     public GameObject enemyPrefab;      // NPC.cs + NavMeshAgent
@@ -28,7 +28,7 @@ public class DungeonBuilder : MonoBehaviour
     public GameObject keyPrefab;        // Key.cs (trigger)
     public GameObject doorPrefab;       // Door.cs + NavMeshObstacle (carving)
 
-    [Header("Sahne")]
+    [Header("Scene")]
     public NavMeshSurface navSurface;   // bu objenin üstünde, Collect Objects = Children
     public NavMeshAgent player;
     public GameObject gameOverText;
@@ -59,7 +59,7 @@ public class DungeonBuilder : MonoBehaviour
         Current = new DungeonGenerator(cfg).Generate(seed);
         Debug.Log("[PCG] seed=" + seed + " valid=" + Current.Validation.IsValid + " | " + Current.Metrics);
         if (!Current.Validation.IsValid)
-            Debug.LogWarning("[PCG] Geçersiz: " + string.Join("; ", Current.Validation.Errors));
+            Debug.LogWarning("[PCG] Invalid: " + string.Join("; ", Current.Validation.Errors));
 
         _root = new GameObject("DungeonRoot_L" + Current.Width + "x" + Current.Height).transform;
         _root.SetParent(transform, false);
@@ -105,7 +105,7 @@ public class DungeonBuilder : MonoBehaviour
         if (floorPrefab == null) missing.Add("floorPrefab");
         if (wallPrefab == null) missing.Add("wallPrefab");
         if (missing.Count == 0) return true;
-        Debug.LogError("[PCG] DungeonBuilder Inspector alanları eksik: " + string.Join(", ", missing), this);
+        Debug.LogError("[PCG] DungeonBuilder is missing Inspector fields: " + string.Join(", ", missing), this);
         return false;
     }
 
@@ -142,8 +142,8 @@ public class DungeonBuilder : MonoBehaviour
         player.enabled = true;
 
         if (!player.isOnNavMesh)
-            Debug.LogError("[PCG] Oyuncu NavMesh'e bağlanamadı. Start odasında NavMesh " +
-                           "oluşmamış olabilir; Agent Radius'u kontrol et.", player);
+            Debug.LogError("[PCG] Could not attach the player to the NavMesh. The Start room may have " +
+                           "no NavMesh; check Agent Radius.", player);
 
         player.ResetPath();
     }
@@ -159,10 +159,10 @@ public class DungeonBuilder : MonoBehaviour
         float worstCase = _cfg.MinEnemyDistanceFromStart * cellSize / Mathf.Sqrt(2f);
         if (worstCase > maxDetection) return;
 
-        Debug.LogWarning("[PCG] Başlangıç güvenli değil: en yakın düşman " +
-                         worstCase.ToString("F2") + " birim, görüş menzili " +
+        Debug.LogWarning("[PCG] Start is not safe: nearest enemy " +
+                         worstCase.ToString("F2") + " units, sight range " +
                          maxDetection.ToString("F2") + ". MinEnemyDistanceFromStart >= " +
-                         Mathf.CeilToInt(maxDetection * Mathf.Sqrt(2f) / cellSize) + " olmalı.", this);
+                         Mathf.CeilToInt(maxDetection * Mathf.Sqrt(2f) / cellSize) + " is required.", this);
     }
 
     /// <summary>
@@ -176,11 +176,11 @@ public class DungeonBuilder : MonoBehaviour
         float usable = cellSize - 2f * radius;
         if (usable >= 0.1f) return;
 
-        Debug.LogError("[PCG] Agent Radius (" + radius.ToString("F2") + ") " + cellSize +
-                       " birimlik koridor için fazla büyük: kalan genişlik " +
-                       usable.ToString("F2") + ". Koridorlarda NavMesh oluşmaz. " +
+        Debug.LogError("[PCG] Agent Radius (" + radius.ToString("F2") + ") is too large for corridors " + cellSize +
+                       " units wide: width left " +
+                       usable.ToString("F2") + ". Corridors will get no NavMesh. Set " +
                        "Window > AI > Navigation > Agents > Humanoid > Radius = " +
-                       (cellSize * 0.25f).ToString("F2") + " yap.", this);
+                       (cellSize * 0.25f).ToString("F2") + ".", this);
     }
 
     void PlaceSpawns(Dungeon d)
