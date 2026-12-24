@@ -3,12 +3,14 @@
 Görev grafı modu, seviye başına 1-1000 arası seed'ler. Unity'de daha küçüğünü üretmek için:
 **Tools → PCG → Bot Raporu (1000 harita)**.
 
-| Seviye | Harita | Geçersiz | Bitirdi | Yakalandı | Bitirilemez | Süre (ortanca) | Süre (en yavaş %10) | Görülme | Kovalanarak geçen süre | Gezilen oda | Yakalanan seed örnekleri |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | 1000 | 0 | %88.5 | 115 | 0 | 21.4 sn | 32.9 sn+ | 6.6 | %45 | %48 | 2, 8, 9, 11, 12 |
-| 2 | 1000 | 0 | %87.0 | 130 | 0 | 25.0 sn | 37.9 sn+ | 7.8 | %41 | %47 | 1, 12, 20, 33, 34 |
-| 3 | 1000 | 0 | %87.6 | 124 | 0 | 28.3 sn | 43.0 sn+ | 8.5 | %37 | %47 | 12, 42, 45, 51, 61 |
-| 4 | 1000 | 0 | %87.5 | 125 | 0 | 31.7 sn | 44.8 sn+ | 9.4 | %37 | %48 | 11, 12, 25, 31, 33 |
+| Seviye | Harita | Geçersiz | Bitirdi | Hedef yakalanma | Ölçülen yakalanma | Bitirilemez | Süre (ortanca) | Süre (en yavaş %10) | Görülme | Kovalanarak geçen süre | Gezilen oda | Yakalanan seed örnekleri |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 1000 | 0 | %95.1 | %5 | %4.9 | 0 | 21.5 sn | 33.1 sn+ | 6.7 | %45 | %49 | 11, 12, 34, 50, 59 |
+| 2 | 1000 | 0 | %90.8 | %10 | %9.2 | 0 | 25.1 sn | 37.9 sn+ | 8.0 | %41 | %48 | 12, 33, 34, 42, 75 |
+| 3 | 1000 | 0 | %84.7 | %15 | %15.3 | 0 | 28.4 sn | 42.7 sn+ | 8.4 | %37 | %46 | 12, 28, 29, 42, 45 |
+| 4 | 1000 | 0 | %79.1 | %20 | %20.9 | 0 | 31.8 sn | 44.8 sn+ | 9.0 | %37 | %47 | 11, 12, 22, 25, 29 |
+
+![Hedeflenen ve ölçülen zorluk](zorluk-grafigi.png)
 
 - **Görülme:** bir düşmanın kovalamaya başlama sayısı, oynayış başına ortalama.
 - **Süre:** yalnızca biten oynayışlar. "En yavaş %10", oynayışların onda birinin bu süreyi geçtiği sınırdır.
@@ -18,8 +20,14 @@ Görev grafı modu, seviye başına 1-1000 arası seed'ler. Unity'de daha küç�
 1. **Bitirilemeyen harita yok.** Bot hiçbirinde takılmadı; kaybettiği haritalarda yakalandı.
 2. **Yakalanmanın yeri anahtar odası.** Seviye 1 ve 4'te 300'er haritada bakıldı: yakalanmaların
    30'da 29'u ve 39'da 37'si anahtarın en çok 3 hücre yakınında, bot anahtarı alıp dönerken oldu.
-3. **Seviyeler uzuyor ama zorlaşmıyor.** Süre 21 saniyeden 32'ye çıkıyor, bitirme oranı ise
-   %87-89 arasında kalıyor. Zorluk eğrisi şu an oyunu tehlikeli değil, uzun yapıyor.
+3. **Seviyeler eskiden uzuyor ama zorlaşmıyordu; düzeltildi (Aşama 3.4).** Düşman hızı her
+   seviyede 2,2 iken bot dört seviyede de haritaların %11,5-13'ünde yakalanıyordu. Ayarlar tek tek
+   denendi (300'er harita): 4. seviyede düşman bütçesini ikiye katlamak yakalanmayı neredeyse
+   değiştirmedi (%13,3 → %13,7), hızı 2,8'e çıkarmak ise %49,3 yaptı. Bu yüzden hız artık seviyeyle
+   artıyor (`LevelSpeedScale`) ve ölçüm hedefe (`LevelTargetCaught`) 1 puandan yakın.
+
+Hedefler (%5, %10, %15, %20) bir tasarım seçimi; hız çarpanları bu hedeflere göre ayarlandı.
+2. bulgu eski hızlarla ölçüldü.
 
 ## Sınırlar
 
@@ -27,6 +35,9 @@ Bot haritayı baştan biliyor ve düşmanı oyalamıyor: hedefe en az tehlikeli 
 Aşağıdaki karşılaştırma yalnızca 1. seviyenin 30 haritasıyla yapıldı.
 
 ## Gerçek oyunla karşılaştırma (Aşama 3.3)
+
+> Aşağıdaki tablo 3.4'ten önce, düşman hızı 2,2 iken yapıldı. Yeni hızla (1,69) ölçüm 19. haritada
+> elle durduruldu: 17 / 19 aynı sonuç; oyunda 17, simülasyonda 19 harita bitti (seed 3 ve 5 ayrıldı).
 
 Aynı bot, 1. seviyenin 30 haritasını Unity'de de oynadı (NavMesh, gerçek düşmanlar, 3 kat hız).
 **Tools → PCG → Botu Oyunda Olc (30 harita)**.

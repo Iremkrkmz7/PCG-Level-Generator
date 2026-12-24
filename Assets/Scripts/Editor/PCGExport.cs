@@ -228,6 +228,7 @@ public static class PCGExport
                         "Harita " + (done + i) + " / " + levels * maps, (done + i) / (float)(levels * maps));
                     return !cancelled;
                 }));
+                reports[level].TargetCaught = cfg.TargetCaught(level);
             }
         }
         finally { EditorUtility.ClearProgressBar(); }

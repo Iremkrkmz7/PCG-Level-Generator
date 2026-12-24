@@ -124,7 +124,7 @@ Aşama 5.4'te README baştan yazılacak (Türkçe + İngilizce, v1 → v2 hikây
 - [x] Aynı seed Unity (Mono) içinde ve dışında farklı harita veriyordu (400 haritanın 87'si); düzeltildi, `CrossPlatformTests` koruyor.
 - [x] Headless/hızlandırılmış simülasyon (Time.timeScale yüksek, ya da grid üzerinde soyut simülasyon Core'da).
 - [x] Oynanış metrikleri: bitirildi mi, süre, yakalanma riski (düşman menziline giriş sayısı), keşif oranı.
-- [ ] "Ölçülen zorluk" vs "hedef zorluk" karşılaştırması.
+- [x] 3.4 "Ölçülen zorluk" vs "hedef zorluk": düşman hızı seviyeyle artıyor; hedef %5/10/15/20, ölçülen %4,9/9,2/15,3/20,9 (`docs/zorluk-grafigi.png`).
 
 **Portföy:** botun zindanı çözdüğü GIF, 1000 harita bitirilebilirlik tablosu.
 

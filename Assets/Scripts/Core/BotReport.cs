@@ -16,11 +16,13 @@ namespace PCG.Core
         public string Label;
         public int Maps, Invalid, Finished, Caught, Unfinishable;      // Unfinishable: takıldı ya da süresi doldu
         public float MedianSeconds, SlowSeconds;                       // yalnızca biten oynayışlar; Slow = %90'lık dilim
+        public float TargetCaught = -1f;                               // hedeflenen yakalanma oranı; -1: hedef yok
         public float TimesSeen, ChasedShare, Explored;                 // oynayış başına ortalama
         /// <summary>Botun yakalandığı ilk birkaç seed: oyunda açıp bakmak için.</summary>
         public readonly List<ulong> CaughtSeeds = new List<ulong>();
 
         public float FinishedShare { get { return Played == 0 ? 0f : (float)Finished / Played; } }
+        public float CaughtShare { get { return Played == 0 ? 0f : (float)Caught / Played; } }
         private int Played { get { return Maps - Invalid; } }
 
         /// <summary>1..count arası seed'leri üretip oynatır. onMap false dönerse yarıda keser.</summary>
@@ -72,16 +74,17 @@ namespace PCG.Core
         public static string ToMarkdown(IEnumerable<BotReport> reports)
         {
             var sb = new StringBuilder();
-            sb.Append("| Seviye | Harita | Geçersiz | Bitirdi | Yakalandı | Bitirilemez | Süre (ortanca) | Süre (en yavaş %10) | Görülme | Kovalanarak geçen süre | Gezilen oda | Yakalanan seed örnekleri |\n");
-            sb.Append("|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+            sb.Append("| Seviye | Harita | Geçersiz | Bitirdi | Hedef yakalanma | Ölçülen yakalanma | Bitirilemez | Süre (ortanca) | Süre (en yavaş %10) | Görülme | Kovalanarak geçen süre | Gezilen oda | Yakalanan seed örnekleri |\n");
+            sb.Append("|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
             foreach (BotReport r in reports)
             {
                 var seeds = new List<string>();
                 foreach (ulong s in r.CaughtSeeds) seeds.Add(s.ToString());
                 sb.AppendFormat(CultureInfo.InvariantCulture,
-                    "| {0} | {1} | {2} | %{3:F1} | {4} | {5} | {6:F1} sn | {7:F1} sn+ | {8:F1} | %{9:F0} | %{10:F0} | {11} |\n",
-                    r.Label, r.Maps, r.Invalid, r.FinishedShare * 100f, r.Caught, r.Unfinishable, r.MedianSeconds, r.SlowSeconds,
-                    r.TimesSeen, r.ChasedShare * 100f, r.Explored * 100f, seeds.Count == 0 ? "-" : string.Join(", ", seeds.ToArray()));
+                    "| {0} | {1} | {2} | %{3:F1} | {12} | %{4:F1} | {5} | {6:F1} sn | {7:F1} sn+ | {8:F1} | %{9:F0} | %{10:F0} | {11} |\n",
+                    r.Label, r.Maps, r.Invalid, r.FinishedShare * 100f, r.CaughtShare * 100f, r.Unfinishable, r.MedianSeconds, r.SlowSeconds,
+                    r.TimesSeen, r.ChasedShare * 100f, r.Explored * 100f, seeds.Count == 0 ? "-" : string.Join(", ", seeds.ToArray()),
+                    r.TargetCaught < 0f ? "-" : string.Format(CultureInfo.InvariantCulture, "%{0:F0}", r.TargetCaught * 100f));
             }
             return sb.ToString();
         }

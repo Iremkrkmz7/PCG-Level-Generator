@@ -136,5 +136,35 @@ public class BotSimulatorTests
         Assert.Greater(hard.EnemyPerDifficulty, cfg.EnemyPerDifficulty);
         Assert.Less(hard.ExtraEdgeChance, cfg.ExtraEdgeChance);
         Assert.AreEqual(new GeneratorConfig().MaxRooms, cfg.MaxRooms);
+        Assert.AreEqual(new GeneratorConfig().EnemySpeed, cfg.EnemySpeed);
+    }
+
+    /// <summary>
+    /// Sonraki seviye gerçekten daha tehlikeli olmalı. Eskiden dört seviyede de yakalanma
+    /// %12 civarındaydı: harita uzuyor ama zorlaşmıyordu.
+    /// </summary>
+    [Test]
+    public void LaterLevels_CatchTheBotMoreOften()
+    {
+        var cfg = new GeneratorConfig { Mode = GenerationMode.MissionGraph };
+        float first = BotReport.Run("1", cfg.ForLevel(0), new BotConfig(), 200).CaughtShare;
+        float last = BotReport.Run("4", cfg.ForLevel(3), new BotConfig(), 200).CaughtShare;
+        Assert.Greater(last, first + 0.05f);
+    }
+
+    [Test]
+    public void EnemySpeed_GrowsEveryLevel_ButPlayerCanAlwaysOutrun()
+    {
+        var cfg = new GeneratorConfig();
+        float previous = 0f;
+        for (int level = 0; level < 4; level++)
+        {
+            GeneratorConfig c = cfg.ForLevel(level);
+            Assert.Greater(c.EnemySpeed, previous, "seviye " + (level + 1));
+            foreach (EnemyType t in c.EnemyTypes)
+                Assert.Less(c.EnemySpeed * t.SpeedScale, new BotConfig().PlayerSpeed, t.Name);
+            previous = c.EnemySpeed;
+        }
+        Assert.AreEqual(previous, cfg.ForLevel(10).EnemySpeed, "liste bitince son hız sürer");
     }
 }

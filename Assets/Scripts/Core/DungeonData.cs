@@ -168,8 +168,20 @@ namespace PCG.Core
         public int MinEnemyDistanceFromStart = 12;
 
         /// <summary>
-        /// Zorluk eğrisi: seviye arttıkça daha çok oda, daha çok düşman, daha az döngü
-        /// (daha az kaçış yolu). Oyun da bot raporu da bunu kullanır; ayarın kendisi değişmez.
+        /// Seviyeye göre EnemySpeed çarpanı; liste biterse son değer sürer. Zorluğu asıl
+        /// belirleyen bu: 300'er haritada düşmanı ikiye katlamak yakalanmayı neredeyse
+        /// değiştirmedi (%13.3 → %13.7), hızı 2.2'den 2.8'e çıkarmak %49'a taşıdı.
+        /// </summary>
+        public System.Collections.Generic.List<float> LevelSpeedScale =
+            new System.Collections.Generic.List<float> { 0.77f, 0.92f, 1.04f, 1.1f };
+
+        /// <summary>Seviye başına hedeflenen yakalanma oranı (bot). Üretimi etkilemez; rapor ölçümle karşılaştırır.</summary>
+        public System.Collections.Generic.List<float> LevelTargetCaught =
+            new System.Collections.Generic.List<float> { 0.05f, 0.10f, 0.15f, 0.20f };
+
+        /// <summary>
+        /// Zorluk eğrisi: seviye arttıkça daha çok oda, daha çok ve daha hızlı düşman, daha az
+        /// döngü (daha az kaçış yolu). Oyun da bot raporu da bunu kullanır; ayarın kendisi değişmez.
         /// </summary>
         public GeneratorConfig ForLevel(int level)
         {
@@ -180,8 +192,17 @@ namespace PCG.Core
             c.Height += level * 8;
             c.EnemyBase = (float)(c.EnemyBase + (float)(level * 0.3f));
             c.EnemyPerDifficulty = (float)(c.EnemyPerDifficulty + (float)(level * 0.5f));
+            c.EnemySpeed = (float)(c.EnemySpeed * AtLevel(LevelSpeedScale, level, 1f));
             c.ExtraEdgeChance = System.Math.Max(0.05f, (float)(c.ExtraEdgeChance - (float)(level * 0.03f)));
             return c;
+        }
+
+        /// <summary>Bu seviyede botun yakalanması istenen oran; liste boşsa -1.</summary>
+        public float TargetCaught(int level) { return AtLevel(LevelTargetCaught, level, -1f); }
+
+        private static float AtLevel(System.Collections.Generic.List<float> values, int level, float ifEmpty)
+        {
+            return values == null || values.Count == 0 ? ifEmpty : values[System.Math.Min(level, values.Count - 1)];
         }
     }
 
