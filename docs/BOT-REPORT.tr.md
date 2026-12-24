@@ -1,7 +1,9 @@
+[English](BOT-REPORT.md) | **Türkçe**
+
 # Bot raporu: 4000 harita
 
 Görev grafı modu, seviye başına 1-1000 arası seed'ler. Unity'de daha küçüğünü üretmek için:
-**Tools → PCG → Bot Raporu (1000 harita)**.
+**Tools → PCG → Bot Report (1000 maps)**.
 
 | Seviye | Harita | Geçersiz | Bitirdi | Hedef yakalanma | Ölçülen yakalanma | Bitirilemez | Süre (ortanca) | Süre (en yavaş %10) | Görülme | Kovalanarak geçen süre | Gezilen oda | Yakalanan seed örnekleri |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -10,7 +12,7 @@ Görev grafı modu, seviye başına 1-1000 arası seed'ler. Unity'de daha küç�
 | 3 | 1000 | 0 | %84.7 | %15 | %15.3 | 0 | 28.4 sn | 42.7 sn+ | 8.4 | %37 | %46 | 12, 28, 29, 42, 45 |
 | 4 | 1000 | 0 | %79.1 | %20 | %20.9 | 0 | 31.8 sn | 44.8 sn+ | 9.0 | %37 | %47 | 11, 12, 22, 25, 29 |
 
-![Hedeflenen ve ölçülen zorluk](zorluk-grafigi.png)
+![Hedeflenen ve ölçülen zorluk](difficulty.tr.png)
 
 - **Görülme:** bir düşmanın kovalamaya başlama sayısı, oynayış başına ortalama.
 - **Süre:** yalnızca biten oynayışlar. "En yavaş %10", oynayışların onda birinin bu süreyi geçtiği sınırdır.
@@ -40,7 +42,7 @@ Aşağıdaki karşılaştırma yalnızca 1. seviyenin 30 haritasıyla yapıldı.
 > elle durduruldu: 17 / 19 aynı sonuç; oyunda 17, simülasyonda 19 harita bitti (seed 3 ve 5 ayrıldı).
 
 Aynı bot, 1. seviyenin 30 haritasını Unity'de de oynadı (NavMesh, gerçek düşmanlar, 3 kat hız).
-**Tools → PCG → Botu Oyunda Olc (30 harita)**.
+**Tools → PCG → Measure Bot In Game (30 maps)**.
 
 | | Oyunda | Simülasyonda |
 |---|---|---|

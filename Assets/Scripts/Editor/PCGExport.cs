@@ -326,7 +326,7 @@ public static class PCGExport
             x += parts[i].width + pad;
         }
 
-        Text(px, w, h, footer, pad, footH + 56, 2, Sub, w - pad * 2);
+        Text(px, w, h, footer, pad, footH - 9, 2, Sub, w - pad * 2);
         BlitLegend(px, w, h, pad, 10, w - pad * 2, 66);
         Save(px, w, h, file);
     }

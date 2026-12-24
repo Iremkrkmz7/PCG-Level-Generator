@@ -44,7 +44,7 @@ tutarlı olsun diye.
 ## Otomatik yol
 
 1. Unity'yi yeniden başlat (`Active Input Handling` değişikliği için şart).
-2. `Tools` → `PCG` → `Sahneyi Kur`
+2. `Tools` → `PCG` → `Set Up Scene`
 3. `Ctrl+S`
 4. Play
 

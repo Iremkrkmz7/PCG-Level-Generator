@@ -9,7 +9,7 @@ Her aşamanın sonunda portföy için bir ekran/GIF çıkmalı.
 - [x] Tüm Unity projesini repoya koy (Assets, Packages, ProjectSettings) + Unity `.gitignore`.
 - [x] AI Navigation paketi (`com.unity.ai.navigation`) — 2.0.14 zaten kurulu.
 - [x] Eski `LevelGenerator.cs` / `LevelData.cs` kaldır; `Assets/Scripts` v2 dosyalarını yerleştir. *(kök `Coin.cs`/`Player.cs` de silindi, `NPC.cs` Game/ altına taşındı)*
-- [x] Sahne kurulumu: `Dungeon` objesi (DungeonBuilder + NavMeshSurface), `GameManager` (LevelManager), prefablar (floor, wall, exit, coin, enemy). *(tek tık: Tools > PCG > Sahneyi Kur; elle rehber: `docs/SAHNE-KURULUMU.md`)*
+- [x] Sahne kurulumu: `Dungeon` objesi (DungeonBuilder + NavMeshSurface), `GameManager` (LevelManager), prefablar (floor, wall, exit, coin, enemy). *(tek tık: Tools > PCG > Sahneyi Kur; elle rehber: `docs/SCENE-SETUP.tr.md`)*
 - [x] Play → harita oluşuyor, oyuncu Start odasında, 4 level sırayla yükleniyor.
       *(Console'dan doğrulandı: 4 ardışık `valid=True`. Ölçülen ilerleme —
       harita 64→72→80→88, oda 12→14→16→18, düşman 18→24→38→53.
@@ -119,12 +119,12 @@ Aşama 5.4'te README baştan yazılacak (Türkçe + İngilizce, v1 → v2 hikây
 ## Aşama 3 — Bot oyuncu (en güçlü koz)
 - [x] 3.1 `BotSimulator`: haritayı ızgara üzerinde Core'da oynar (anahtar → kapı → çıkış), düşmanlar NPC.cs kurallarıyla.
 - [x] Botun bulduğu hata: 500 haritanın 406'sında anahtar gereksizdi. Kapılar artık minimum kesitle konuyor (`DoorPlacer`), doğrulayıcı gereksiz anahtarı reddediyor.
-- [x] 3.2 `BotReport`: 4000 haritalık tablo (`docs/BOT-RAPORU.md`), Unity'de Tools → PCG → Bot Raporu. Bulgu: seviyeler uzuyor ama zorlaşmıyor.
+- [x] 3.2 `BotReport`: 4000 haritalık tablo (`docs/BOT-REPORT.tr.md`), Unity'de Tools → PCG → Bot Raporu. Bulgu: seviyeler uzuyor ama zorlaşmıyor.
 - [x] 3.3 `BotPlayer`: B tuşuyla botu oyunda oynatır; karar kodu simülasyonla ortak (`BotBrain`).
 - [x] Aynı seed Unity (Mono) içinde ve dışında farklı harita veriyordu (400 haritanın 87'si); düzeltildi, `CrossPlatformTests` koruyor.
 - [x] Headless/hızlandırılmış simülasyon (Time.timeScale yüksek, ya da grid üzerinde soyut simülasyon Core'da).
 - [x] Oynanış metrikleri: bitirildi mi, süre, yakalanma riski (düşman menziline giriş sayısı), keşif oranı.
-- [x] 3.4 "Ölçülen zorluk" vs "hedef zorluk": düşman hızı seviyeyle artıyor; hedef %5/10/15/20, ölçülen %4,9/9,2/15,3/20,9 (`docs/zorluk-grafigi.png`).
+- [x] 3.4 "Ölçülen zorluk" vs "hedef zorluk": düşman hızı seviyeyle artıyor; hedef %5/10/15/20, ölçülen %4,9/9,2/15,3/20,9 (`docs/difficulty.tr.png`).
 
 **Portföy:** botun zindanı çözdüğü GIF, 1000 harita bitirilebilirlik tablosu.
 
@@ -132,9 +132,9 @@ Aşama 5.4'te README baştan yazılacak (Türkçe + İngilizce, v1 → v2 hikây
 - [x] 4.1 UI slider'ları: zorluk, linearity, döngü sayısı, oda sayısı (`GenerationTarget`, `GeneratorConfig.ForTarget`). Oda sayısı birebir tutuyor; zorluk aynı seed'de haritayı değiştirmiyor, yalnızca düşmanları.
 - [x] 4.2 Generate-and-test: en çok 40 aday üret → 10 farklı hızda botla ölç → hedefe en yakını seç (`DifficultySearch`). 132 aramanın 129'u tam isabet, en kötü fark 10 puan.
 - [ ] Opsiyonel: basit evrimsel arama (config parametreleri üzerinde mutasyon + seçim).
-- [x] 4.3 Expressive Range Analysis: 1000 harita → düzlük × ölçülen zorluk ısı haritası (`ExpressiveRange`, `docs/data/*.csv`, `Tools/Charts/cesitlilik.py`). Aynı ayarda 33, kaydırıcılar gezerken 83 kutu dolu; iki kümede de 1000 haritanın 1000'i farklı.
+- [x] 4.3 Expressive Range Analysis: 1000 harita → düzlük × ölçülen zorluk ısı haritası (`ExpressiveRange`, `docs/data/variety-*.csv`, `Tools/Charts/variety.py`). Aynı ayarda 33, kaydırıcılar gezerken 83 kutu dolu; iki kümede de 1000 haritanın 1000'i farklı.
 
-![Çeşitlilik haritası](cesitlilik-haritasi.png)
+![Çeşitlilik haritası](variety.tr.png)
 
 **Portföy:** "zorluk 0.2 vs 0.9", ısı haritası, üretim süresi karşılaştırmaları.
 
