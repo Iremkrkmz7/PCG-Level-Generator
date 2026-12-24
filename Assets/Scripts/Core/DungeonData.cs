@@ -202,6 +202,11 @@ namespace PCG.Core
         public float EasyEnemyScale = 0.6f, HardEnemyScale = 1.8f;
         public int CellsPerExtraRoom = 3;       // 10 odadan sonra her oda haritayı bu kadar büyütür
 
+        // İstenen zorlukta harita arama (DifficultySearch). Oyuncunun hızı 5; botlar bunun iki yanında.
+        public int SearchCandidates = 40;
+        public int SearchBots = 10;
+        public float FastestBot = 5.5f, SlowestBot = 3.25f;
+
         /// <summary>
         /// Kaydırıcıdaki isteği üretim ayarına çevirir; ayarın kendisi değişmez. Hep görev grafı
         /// modunu kullanır: oda sayısını orada graf belirler, istenen sayı birebir tutar.

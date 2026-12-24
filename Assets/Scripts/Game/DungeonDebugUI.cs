@@ -57,7 +57,7 @@ public class DungeonDebugUI : MonoBehaviour
     private float playTimer;
     private InputField seedField;
     private Slider difficulty, rooms, loops, linearity;
-    private Text headerText, metricsText, validationText;
+    private Text headerText, metricsText, validationText, searchText;
 
     private static readonly Color Ok = new Color(0.45f, 0.95f, 0.5f);
     private static readonly Color Bad = new Color(1f, 0.45f, 0.45f);
@@ -283,6 +283,12 @@ public class DungeonDebugUI : MonoBehaviour
                           "\nToplanan ödül: " + lm.CoinsCollected +
                           "   anahtar: " + lm.KeysCollected;
 
+        SearchResult found = lm.Found;
+        searchText.text = lm.Searching ? "Aranıyor... aday " + lm.SearchTried + " / en çok " + lm.baseConfig.SearchCandidates
+            : found == null ? ""
+            : "İstenen %" + Mathf.RoundToInt(found.Wanted * 100f) + "   ölçülen %" + Mathf.RoundToInt(found.Measured * 100f)
+              + "\n" + found.Bots + " bottan " + found.Caught + " tanesi yakalandı, " + found.Tried + " aday denendi";
+
         if (d == null) { metricsText.text = "(harita yok)"; validationText.text = ""; return; }
 
         DungeonMetrics m = d.Metrics;
@@ -317,7 +323,7 @@ public class DungeonDebugUI : MonoBehaviour
     {
         Canvas canvas = MakeCanvas();
 
-        panel = MakeBox(canvas.transform, new Vector2(16f, -16f), new Vector2(380f, 664f),
+        panel = MakeBox(canvas.transform, new Vector2(16f, -16f), new Vector2(380f, 742f),
                         new Color(0.06f, 0.07f, 0.10f, 0.97f));
 
         float y = -12f;
@@ -339,6 +345,8 @@ public class DungeonDebugUI : MonoBehaviour
         AddSmallButton(panel.transform, 12f, y, 174f, "Aynı haritaya uygula", delegate { OnBuildCustom(false); });
         AddSmallButton(panel.transform, 194f, y, 174f, "Yeni harita üret", delegate { OnBuildCustom(true); });
         y -= 34f;
+        y = AddButton(panel.transform, y, "Bu zorlukta harita bul  (bot ölçer)", delegate { if (Level != null) Level.FindCustom(Wanted()); });
+        searchText = AddLabel(panel.transform, ref y, 36f, Ok);
 
         y -= 6f;
         metricsText = AddLabel(panel.transform, ref y, 215f, Dim);
@@ -412,14 +420,19 @@ public class DungeonDebugUI : MonoBehaviour
 
     void OnBuildCustom(bool newMap)
     {
-        if (Level == null) return;
-        Level.BuildCustom(new GenerationTarget
+        if (Level != null) Level.BuildCustom(Wanted(), newMap);
+    }
+
+    /// <summary>Kaydırıcıların şu anki hâli.</summary>
+    GenerationTarget Wanted()
+    {
+        return new GenerationTarget
         {
             Difficulty = difficulty.value / 100f,
             Rooms = (int)rooms.value,
             Loops = (int)loops.value,
             Linearity = linearity.value / 100f,
-        }, newMap);
+        };
     }
 
     void OnRandomSeed()

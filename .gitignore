@@ -52,3 +52,9 @@ Thumbs.db
 # ---- .NET (Tools/CoreTests) ----
 Tools/**/bin/
 Tools/**/obj/
+
+# Unity Asset Store paketi: standart EULA dagitmaya izin vermiyor, repo herkese acik.
+# Low Poly Free Dungeon Pack (GlassOfCoins) - ucretsiz, Asset Store'dan indirilip buraya konur:
+# https://assetstore.unity.com/packages/3d/environments/dungeons/low-poly-free-dungeon-pack-191979
+/Assets/DungeonAssetPack/
+/Assets/DungeonAssetPack.meta

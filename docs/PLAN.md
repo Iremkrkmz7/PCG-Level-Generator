@@ -130,7 +130,7 @@ Aşama 5.4'te README baştan yazılacak (Türkçe + İngilizce, v1 → v2 hikây
 
 ## Aşama 4 — Hedefe göre üretim
 - [x] 4.1 UI slider'ları: zorluk, linearity, döngü sayısı, oda sayısı (`GenerationTarget`, `GeneratorConfig.ForTarget`). Oda sayısı birebir tutuyor; zorluk aynı seed'de haritayı değiştirmiyor, yalnızca düşmanları.
-- [ ] Generate-and-test: N aday üret → metrik → hedefe en yakını seç.
+- [x] 4.2 Generate-and-test: en çok 40 aday üret → 10 farklı hızda botla ölç → hedefe en yakını seç (`DifficultySearch`). 132 aramanın 129'u tam isabet, en kötü fark 10 puan.
 - [ ] Opsiyonel: basit evrimsel arama (config parametreleri üzerinde mutasyon + seçim).
 - [ ] Expressive Range Analysis: 1000 seed → linearity × leniency ısı haritası (CSV + grafik).
 

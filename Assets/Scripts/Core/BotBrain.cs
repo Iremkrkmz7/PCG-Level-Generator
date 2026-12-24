@@ -39,7 +39,8 @@ namespace PCG.Core
         private readonly int _w, _h;
         private readonly bool[] _open;                  // şu an geçilebilir hücreler (kilitli kapı kapalı)
         private readonly int[] _danger;
-        private readonly SortedSet<long> _queue = new SortedSet<long>();
+        private long[] _heap = new long[256];           // üst 32 bit maliyet, alt 32 bit hücre
+        private int _heapCount;
         private readonly Dictionary<int, int> _keys = new Dictionary<int, int>();   // hücre -> anahtar
 
         public BotBrain(Dungeon d, float dangerCost)
@@ -145,25 +146,48 @@ namespace PCG.Core
             var cost = new int[_w * _h];
             for (int i = 0; i < cost.Length; i++) cost[i] = Far;
             cost[Id(from.X, from.Y)] = 0;
-            _queue.Clear();
-            _queue.Add(Id(from.X, from.Y));
-            while (_queue.Count > 0)
+            _heapCount = 0;
+            Push(Id(from.X, from.Y));
+            while (_heapCount > 0)
             {
-                long top = _queue.Min;
-                _queue.Remove(top);
+                long top = Pop();
                 int c = (int)(top & 0xFFFFFFFF);
+                if ((int)(top >> 32) != cost[c]) continue;          // sonradan daha ucuzu bulunmuş, eski kayıt
                 for (int i = 0; i < 8; i++)
                 {
                     int n = Neighbor(c, i);
                     if (n < 0) continue;
                     int next = cost[c] + (i < 4 ? Straight : Diagonal) + (withDanger ? _danger[n] : 0);
                     if (next >= cost[n]) continue;
-                    if (cost[n] < Far) _queue.Remove(((long)cost[n] << 32) | (uint)n);
                     cost[n] = next;
-                    _queue.Add(((long)next << 32) | (uint)n);
+                    Push(((long)next << 32) | (uint)n);
                 }
             }
             return cost;
+        }
+
+        // İkili yığın. SortedSet her eklemede bellek ayırıyordu; maliyetler aynı olduğu için kararlar değişmez.
+        private void Push(long item)
+        {
+            if (_heapCount == _heap.Length) Array.Resize(ref _heap, _heap.Length * 2);
+            int i = _heapCount++;
+            while (i > 0 && _heap[(i - 1) / 2] > item) { _heap[i] = _heap[(i - 1) / 2]; i = (i - 1) / 2; }
+            _heap[i] = item;
+        }
+
+        private long Pop()
+        {
+            long top = _heap[0], last = _heap[--_heapCount];
+            int i = 0;
+            for (int child = 1; child < _heapCount; child = 2 * i + 1)
+            {
+                if (child + 1 < _heapCount && _heap[child + 1] < _heap[child]) child++;
+                if (_heap[child] >= last) break;
+                _heap[i] = _heap[child];
+                i = child;
+            }
+            _heap[i] = last;
+            return top;
         }
 
         /// <summary>i. yöndeki açık komşu, yoksa -1. Çapraz geçiş köşe kesemez.</summary>
