@@ -18,12 +18,20 @@ public class Door : MonoBehaviour
 
     private NavMeshObstacle obstacle;
     private bool open;
+    private GameObject model;      // DungeonDresser'ın taktığı kapı modeli
 
     void Awake()
     {
         obstacle = GetComponent<NavMeshObstacle>();
         if (visual == null && transform.childCount > 0) visual = transform.GetChild(0).gameObject;
         Apply(false);
+    }
+
+    /// <summary>Kapalıyken görünen ek gövde (tema modeli); kapı açılınca o da kaybolur.</summary>
+    public void AddClosedVisual(GameObject closedModel)
+    {
+        model = closedModel;
+        model.SetActive(!open);
     }
 
     void Update()
@@ -36,6 +44,7 @@ public class Door : MonoBehaviour
     {
         open = isOpen;
         if (visual != null) visual.SetActive(!isOpen);
+        if (model != null) model.SetActive(!isOpen);
 
         // carving kapalıyken açık: NavMesh'i oyar, yol kesilir
         if (obstacle != null) obstacle.enabled = !isOpen;

@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4b9746ebe75186244858e17fecbdb859, type: 3}
+  m_Name: DungeonTheme
+  m_EditorClassIdentifier: Assembly-CSharp::DungeonTheme
+  material: {fileID: 2100000, guid: 0644f1d94755d01409fde51bc60a49c4, type: 2}
+  wallCore: {fileID: 2100000, guid: fc5a356f10924ce4ab9349c7d511d16e, type: 2}
+  floor: {fileID: 5899004633188125515, guid: 761f086b8ea3d3b498c848051eb930a8, type: 3}
+  corridorFloor: {fileID: 7106437644387008610, guid: 761f086b8ea3d3b498c848051eb930a8, type: 3}
+  wall: {fileID: -7935515407822853227, guid: 761f086b8ea3d3b498c848051eb930a8, type: 3}
+  column: {fileID: -1674268716328342803, guid: 761f086b8ea3d3b498c848051eb930a8, type: 3}
+  doorway: {fileID: -6778157608307302755, guid: 761f086b8ea3d3b498c848051eb930a8, type: 3}
+  door: {fileID: 4437238991002988390, guid: 761f086b8ea3d3b498c848051eb930a8, type: 3}
+  key: {fileID: 1263653374794948364, guid: 761f086b8ea3d3b498c848051eb930a8, type: 3}
+  chest: {fileID: -69760931014144829, guid: 761f086b8ea3d3b498c848051eb930a8, type: 3}
+  exit: {fileID: 3386463081595604901, guid: 761f086b8ea3d3b498c848051eb930a8, type: 3}
+  torch: {fileID: 4749707353668628313, guid: 761f086b8ea3d3b498c848051eb930a8, type: 3}
+  carpet: {fileID: -3430260632196596400, guid: 761f086b8ea3d3b498c848051eb930a8, type: 3}
+  wallDecor:
+  - {fileID: 8528105395200891291, guid: 761f086b8ea3d3b498c848051eb930a8, type: 3}
+  - {fileID: 1858037575554731229, guid: 761f086b8ea3d3b498c848051eb930a8, type: 3}
+  cornerProps:
+  - {fileID: 8108563764783910780, guid: 761f086b8ea3d3b498c848051eb930a8, type: 3}
+  - {fileID: -3262789968867269347, guid: 761f086b8ea3d3b498c848051eb930a8, type: 3}
+  - {fileID: -7731251778029058775, guid: 761f086b8ea3d3b498c848051eb930a8, type: 3}
+  - {fileID: 8246494051924840529, guid: 761f086b8ea3d3b498c848051eb930a8, type: 3}
+  - {fileID: 5941171164230217664, guid: 761f086b8ea3d3b498c848051eb930a8, type: 3}
+  - {fileID: 2517447028392275497, guid: 761f086b8ea3d3b498c848051eb930a8, type: 3}
+  - {fileID: -338191111392776048, guid: 761f086b8ea3d3b498c848051eb930a8, type: 3}
+  torchColor: {r: 1, g: 0.62, b: 0.28, a: 1}
+  torchIntensity: 6
+  torchRange: 6
+  sunIntensity: 0.9
+  sunColor: {r: 0.78, g: 0.84, b: 1, a: 1}
+  background: {r: 0.035, g: 0.035, b: 0.05, a: 1}

@@ -71,6 +71,11 @@ public class DungeonBuilder : MonoBehaviour
         PlacePlayer(Current);
         PlaceSpawns(Current);
         MeasureNearestEnemy();
+
+        // En son: yalnızca görüntü ekler, NavMesh ve oyun kuralları bundan etkilenmez
+        var dresser = GetComponent<DungeonDresser>();
+        if (dresser == null) dresser = gameObject.AddComponent<DungeonDresser>();
+        dresser.Dress(Current, this, _root);
         return Current;
     }
 

@@ -137,7 +137,9 @@ Aşama 5.4'te README baştan yazılacak (Türkçe + İngilizce, v1 → v2 hikây
 **Portföy:** "zorluk 0.2 vs 0.9", ısı haritası, üretim süresi karşılaştırmaları.
 
 ## Aşama 5 — Sunum
-- [ ] Ücretsiz modüler 3D asset (KayKit Dungeon / Kenney) — duvar köşe/kapı varyantları (autotile kuralları).
+- [x] Modüler 3D zindan paketi (`DungeonAssetPack`): `DungeonDresser` haritayı yalnızca görüntü olarak giydirir,
+      G tuşu sade görünüme geçirir. Paket repoda YOK (lisansı bilinmiyor); yokken oyun küplerle çalışır.
+- [ ] Karakter ve düşman modelleri (pakette yok, hâlâ kapsül).
 - [ ] Kritik yolu ışık/renk ile vurgula; 2D debug ↔ 3D görünüm geçişi.
 - [ ] Cellular automata mağara odası türü (+ opsiyonel marching squares ile yumuşak kenar).
 - [ ] Opsiyonel: oda içi dekor için küçük WFC.
