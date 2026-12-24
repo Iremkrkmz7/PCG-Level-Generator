@@ -132,7 +132,9 @@ Aşama 5.4'te README baştan yazılacak (Türkçe + İngilizce, v1 → v2 hikây
 - [x] 4.1 UI slider'ları: zorluk, linearity, döngü sayısı, oda sayısı (`GenerationTarget`, `GeneratorConfig.ForTarget`). Oda sayısı birebir tutuyor; zorluk aynı seed'de haritayı değiştirmiyor, yalnızca düşmanları.
 - [x] 4.2 Generate-and-test: en çok 40 aday üret → 10 farklı hızda botla ölç → hedefe en yakını seç (`DifficultySearch`). 132 aramanın 129'u tam isabet, en kötü fark 10 puan.
 - [ ] Opsiyonel: basit evrimsel arama (config parametreleri üzerinde mutasyon + seçim).
-- [ ] Expressive Range Analysis: 1000 seed → linearity × leniency ısı haritası (CSV + grafik).
+- [x] 4.3 Expressive Range Analysis: 1000 harita → düzlük × ölçülen zorluk ısı haritası (`ExpressiveRange`, `docs/data/*.csv`, `Tools/Charts/cesitlilik.py`). Aynı ayarda 33, kaydırıcılar gezerken 83 kutu dolu; iki kümede de 1000 haritanın 1000'i farklı.
+
+![Çeşitlilik haritası](cesitlilik-haritasi.png)
 
 **Portföy:** "zorluk 0.2 vs 0.9", ısı haritası, üretim süresi karşılaştırmaları.
 
