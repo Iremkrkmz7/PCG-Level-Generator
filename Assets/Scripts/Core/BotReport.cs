@@ -6,26 +6,26 @@ using System.Text;
 namespace PCG.Core
 {
     /// <summary>
-    /// Bir ayarla üretilen çok sayıda haritayı bota oynatır ve sonuçları toplar.
-    /// "Bu ayar oynanabilir mi, ne kadar zor?" sorusunun sayısal cevabı.
+    /// Has the bot play many maps made with one set of settings and collects the results.
+    /// Answers "is this playable, and how hard is it?" with numbers.
     /// </summary>
     public sealed class BotReport
     {
         private const int SampleSeeds = 5;
 
         public string Label;
-        public int Maps, Invalid, Finished, Caught, Unfinishable;      // Unfinishable: takıldı ya da süresi doldu
-        public float MedianSeconds, SlowSeconds;                       // yalnızca biten oynayışlar; Slow = %90'lık dilim
-        public float TargetCaught = -1f;                               // hedeflenen yakalanma oranı; -1: hedef yok
-        public float TimesSeen, ChasedShare, Explored;                 // oynayış başına ortalama
-        /// <summary>Botun yakalandığı ilk birkaç seed: oyunda açıp bakmak için.</summary>
+        public int Maps, Invalid, Finished, Caught, Unfinishable;      // Unfinishable: got stuck or ran out of time
+        public float MedianSeconds, SlowSeconds;                       // finished runs only; Slow = 90th percentile
+        public float TargetCaught = -1f;                               // target share of caught runs; -1: no target
+        public float TimesSeen, ChasedShare, Explored;                 // average per run
+        /// <summary>The first few seeds where the bot was caught, to open and look at in the game.</summary>
         public readonly List<ulong> CaughtSeeds = new List<ulong>();
 
         public float FinishedShare { get { return Played == 0 ? 0f : (float)Finished / Played; } }
         public float CaughtShare { get { return Played == 0 ? 0f : (float)Caught / Played; } }
         private int Played { get { return Maps - Invalid; } }
 
-        /// <summary>1..count arası seed'leri üretip oynatır. onMap false dönerse yarıda keser.</summary>
+        /// <summary>Generates and plays seeds 1..count. Stops early if onMap returns false.</summary>
         public static BotReport Run(string label, GeneratorConfig gen, BotConfig bot, int count, Func<int, bool> onMap = null)
         {
             var report = new BotReport { Label = label };
@@ -70,7 +70,7 @@ namespace PCG.Core
             return report;
         }
 
-        /// <summary>Raporları tek bir Markdown tablosuna döker.</summary>
+        /// <summary>Writes the reports as a single Markdown table.</summary>
         public static string ToMarkdown(IEnumerable<BotReport> reports)
         {
             var sb = new StringBuilder();

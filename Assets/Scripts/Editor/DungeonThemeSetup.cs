@@ -4,8 +4,8 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// DungeonAssetPack'teki modelleri DungeonTheme'e bağlar. Sahneye ve pakete dokunmaz;
-/// tekrar çalıştırılabilir, elle değiştirilen ışık ayarlarını korur.
+/// Links the models in DungeonAssetPack to DungeonTheme. Does not touch the scene or the pack;
+/// can be run again, and keeps light settings changed by hand.
 /// </summary>
 public static class DungeonThemeSetup
 {

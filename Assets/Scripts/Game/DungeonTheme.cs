@@ -1,10 +1,10 @@
 using UnityEngine;
 
 /// <summary>
-/// Zindanın görünüşünde kullanılan modeller. Yalnızca mesh + materyal tutar; collider ya da
-/// script taşımaz, yani oyunun kurallarını etkilemez.
-/// Tools/PCG/Zindan Gorunumunu Kur ile dolar. Model paketi projede yoksa alanlar boş kalır
-/// ve oyun eski küp görünümüyle çalışmaya devam eder.
+/// Models used for the look of the dungeon. Holds only meshes and materials, no colliders or
+/// scripts, so it does not affect the rules of the game.
+/// Filled by Tools/PCG/Set Up Dungeon Theme. Without the model pack the fields stay empty
+/// and the game keeps working with plain cubes.
 /// </summary>
 public class DungeonTheme : ScriptableObject
 {
@@ -15,8 +15,8 @@ public class DungeonTheme : ScriptableObject
     public Material wallCore;
 
     [Header("Structure")]
-    public Mesh floor;             // oda zemini
-    public Mesh corridorFloor;     // boşsa oda zemini kullanılır
+    public Mesh floor;             // room floor
+    public Mesh corridorFloor;     // if empty, the room floor is used
     public Mesh wall;
     public Mesh column;
     public Mesh doorway;
@@ -30,8 +30,8 @@ public class DungeonTheme : ScriptableObject
     [Header("Decoration")]
     public Mesh torch;
     public Mesh carpet;
-    public Mesh[] wallDecor;     // duvara asılanlar
-    public Mesh[] cornerProps;   // oda köşesine konanlar
+    public Mesh[] wallDecor;     // hung on walls
+    public Mesh[] cornerProps;   // placed in room corners
 
     [Header("Light")]
     public Color torchColor = new Color(1f, 0.62f, 0.28f);
@@ -42,6 +42,6 @@ public class DungeonTheme : ScriptableObject
     public Color sunColor = new Color(0.78f, 0.84f, 1f);
     public Color background = new Color(0.035f, 0.035f, 0.05f);
 
-    /// <summary>Zindanı kurmaya yetecek kadar model var mı?</summary>
+    /// <summary>Are there enough models to build the dungeon?</summary>
     public bool IsUsable { get { return material != null && floor != null && wall != null; } }
 }

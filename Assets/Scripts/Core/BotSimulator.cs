@@ -3,43 +3,43 @@ using System.Collections.Generic;
 
 namespace PCG.Core
 {
-    /// <summary>Botun ve düşmanların oyundaki karşılıkları (Player agent, NPC.cs, Enemy.prefab).</summary>
+    /// <summary>Values the bot and enemies have in the game (Player agent, NPC.cs, Enemy.prefab).</summary>
     [Serializable]
     public class BotConfig
     {
         public float PlayerSpeed = 5f;
         public float AttackRange = 1.2f;
-        public float AttackDelay = 0.9f;    // menzilde bu kadar kesintisiz kalınca yakalanır
+        public float AttackDelay = 0.9f;    // caught after staying in range this long without a break
         public float EnemyRadius = 0.25f;
-        public float DangerCost = 8f;       // düşmanın gördüğü hücreden geçmenin ek bedeli (adım); 0 = aldırmaz
+        public float DangerCost = 8f;       // extra cost, in steps, of crossing a cell an enemy sees; 0 = ignore
         public float TimeStep = 0.05f;
         public float MaxSeconds = 300f;
     }
 
     public enum BotOutcome { Finished, Caught, Stuck, TimedOut }
 
-    /// <summary>Tek bir oynayışın ölçümleri.</summary>
+    /// <summary>Measurements of a single run.</summary>
     public sealed class BotResult
     {
         public BotOutcome Outcome;
         public float Seconds;
-        public int TimesSeen;               // bir düşmanın kovalamaya başlama sayısı
-        public float ChasedSeconds;         // en az bir düşman kovalarken geçen süre
+        public int TimesSeen;               // how many times an enemy started chasing
+        public float ChasedSeconds;         // time spent with at least one enemy chasing
         public int KeysCollected;
-        public float Explored;              // girilen oda / toplam oda
+        public float Explored;              // rooms entered / all rooms
         public readonly List<Cell> Path = new List<Cell>();
     }
 
     /// <summary>
-    /// Haritayı Unity olmadan oynar: en yakın anahtarı al, açılan kapıdan geç, çıkışa git.
-    /// Düşmanlar NPC.cs ile aynı kurallara uyar (kendi odasının bekçisi, menzile gireni
-    /// kovalar, oyuncu odadan çıkınca eve döner).
+    /// Plays the map without Unity: take the nearest key, go through the door it opens, reach the exit.
+    /// Enemies follow the same rules as NPC.cs (each guards its room, chases whoever comes
+    /// into range, and goes home when the player leaves the room).
     ///
-    /// Bot haritanın tamamını biliyor; ölçtüğü şey "yolu bulmak" değil, yolun ne kadar
-    /// tehlikeli olduğu. Rastgelelik yok: aynı harita her zaman aynı sonucu verir.
+    /// The bot knows the whole map, so this does not measure "finding the way" but how
+    /// dangerous the way is. There is no randomness: the same map always gives the same result.
     ///
-    /// Hesap bilerek double: Unity'nin Mono'su float ara sonuçları farklı hassasiyette
-    /// tutuyor, aynı harita Unity'de "yakalandı", .NET'te "bitirdi" çıkabiliyordu.
+    /// The maths is double on purpose: Unity's Mono keeps intermediate float results at a
+    /// different precision, so one map could end "caught" in Unity and "finished" in .NET.
     /// </summary>
     public sealed class BotSimulator
     {
@@ -78,7 +78,7 @@ namespace PCG.Core
             }
         }
 
-        /// <summary>Haritayı baştan sona oynar. <paramref name="gen"/> haritayı üreten ayar olmalı.</summary>
+        /// <summary>Plays the map from start to end. <paramref name="gen"/> must be the config that made the map.</summary>
         public static BotResult Play(Dungeon d, GeneratorConfig gen, BotConfig cfg)
         {
             return new BotSimulator(d, gen, cfg).Run();
@@ -118,11 +118,11 @@ namespace PCG.Core
                     {
                         result.KeysCollected++;
                         route.Clear();
-                        foreach (Enemy e in _enemies) e.HomeField = null;       // yeni yol açılmış olabilir
+                        foreach (Enemy e in _enemies) e.HomeField = null;       // a new route may have opened
                     }
                     if (next.X == exit.X && next.Y == exit.Y) { result.Outcome = BotOutcome.Finished; return Finish(result, visited); }
 
-                    // Düşmanlar yer değiştirdi: yolu birkaç adımda bir yeniden düşün
+                    // Enemies moved: rethink the route every few steps
                     if (result.Path.Count % 3 == 0) route.Clear();
                 }
 
@@ -166,7 +166,7 @@ namespace PCG.Core
             foreach (Room r in _d.Rooms) if (r.IsFloorAt(c.X, c.Y)) visited.Add(r.Id);
         }
 
-        // ---------- Hareket ----------
+        // ---------- Movement ----------
 
         private List<Threat> Threats()
         {
@@ -190,7 +190,7 @@ namespace PCG.Core
                 StepTowards(ref e.X, ref e.Y, targetX, targetY, ref walk);
         }
 
-        /// <summary>Hedefe doğru en çok <paramref name="walk"/> kadar gider; vardıysa true ve kalan yolu bırakır.</summary>
+        /// <summary>Moves up to <paramref name="walk"/> towards the target; if it arrives, returns true and leaves the unused distance.</summary>
         private static bool StepTowards(ref double x, ref double y, double tx, double ty, ref double walk)
         {
             double dist = Distance(x, y, tx, ty);

@@ -4,15 +4,15 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// Portföy görsellerini üretir (docs/PLAN.md, Aşama 1.6). Çıktılar proje kökündeki
-/// Screenshots/ klasörüne PNG olarak yazılır.
+/// Makes the images for the README. They are written as PNG to the
+/// Screenshots/ folder in the project root.
 ///
-/// Haritalar DungeonMapTexture ile çizilir — çalışma anı görselleştiricinin aynısı,
-/// yani panelde gördüğün ile README'deki görsel birebir aynı.
+/// Maps are drawn with DungeonMapTexture, the same code as the runtime viewer,
+/// so the panel and the README show exactly the same picture.
 ///
-/// Görseller başlık ve açıklama taşır (PixelFont): tek başına paylaşıldıklarında da
-/// ne anlatmaya çalıştıkları anlaşılsın, okuyan README'ye muhtaç kalmasın.
-/// Yazılar ASCII büyük harf; Türkçe'ye özgü harfler fontta yok.
+/// The images carry a title and captions (PixelFont), so they make sense when
+/// shared on their own, without the README.
+/// Text is in ASCII capitals; the font has no accented letters.
 /// </summary>
 public static class PCGExport
 {
@@ -24,7 +24,7 @@ public static class PCGExport
     static readonly Color32 Good = new Color32(130, 225, 155, 255);
     static readonly Color32 Fail = new Color32(235, 110, 110, 255);
 
-    // ---------- 1) Galeri: 16 seed, 4x4 ----------
+    // ---------- 1) Gallery: 16 seeds, 4x4 ----------
 
     [MenuItem("Tools/PCG/Export Gallery (16 seeds)", false, 20)]
     public static void ExportGallery()
@@ -59,18 +59,18 @@ public static class PCGExport
             int x0 = pad + cx * tileW;
             int y0 = h - headH - pad - (cy + 1) * tileH + labelH;
 
-            // Kırpma sonrası her harita farklı boyda; hücre içinde ortala, yoksa
-            // sola-alta yapışıp ızgara dağınık görünüyor.
+            // After cropping every map has a different size; centre it in its cell, or it sticks
+            // to the bottom left and the grid looks untidy.
             Blit(px, w, h, tex, x0 + (cell - tex.width) / 2, y0 + (cell - tex.height) / 2);
             Object.DestroyImmediate(tex);
 
-            // Her haritanın kendi sayıları: çeşitliliğin gerçek olduğunu burada görüyorsun
+            // Each map's own numbers: this is where you see that the variety is real
             string label = "SEED " + seed + "  LOOPS " + m.LoopCount + "  PATH " + m.CriticalPathCells;
             Text(px, w, h, label, x0 + 2, y0 - labelH + 2, 1,
                  d.Validation.IsValid ? Sub : Fail, cell);
         }
 
-        // Başlık: görselin iddiası
+        // Title: what the image claims
         Text(px, w, h, "PROCEDURAL LEVEL GENERATION - 16 SEEDS, 16 MAPS",
              pad, h - 30, 3, Title, w - pad * 2);
         Text(px, w, h, "SAME CODE, SAME RULES. PASSED VALIDATION: " +
@@ -81,22 +81,22 @@ public static class PCGExport
                        "   FIXED: 12 ROOMS",
              pad, h - 72, 2, Sub, w - pad * 2);
 
-        // Alt açıklama: DungeonMapTexture.RenderLegend ile ÇİZİCİYLE AYNI kaynaktan.
-        // Elle yazılan satır renkler değişince eskiyordu ve yanlış bilgi veriyordu.
+        // Legend: from the SAME source as the drawing code, DungeonMapTexture.RenderLegend.
+        // A line written by hand went out of date when colours changed and was wrong.
         BlitLegend(px, w, h, pad, 10, w - pad * 2, 66);
 
         Save(px, w, h, "gallery_16_seeds.png");
     }
 
-    // ---------- 2) Doğrulama demosu ----------
+    // ---------- 2) Validation demo ----------
 
     [MenuItem("Tools/PCG/Validation Demo", false, 21)]
     public static void ExportValidationDemo()
     {
         var cfg = new GeneratorConfig();
 
-        // Her haritada haritayı ikiye bölen bir koridor yok: döngüler bazen her koridoru
-        // yedekli yapıyor (30 seed'in ~2'si böyle). Demo için uygun seed'i arayarak buluyoruz.
+        // Not every map has a corridor that splits it in two: loops sometimes make every corridor
+        // redundant (~2 of 30 seeds). So we search for a seed that suits the demo.
         Dungeon ok = null;
         Cell cut = new Cell(-1, -1);
         int before = 0;
@@ -120,7 +120,7 @@ public static class PCGExport
 
         Texture2D a = DungeonMapTexture.Render(ok.Snapshot("valid"), ok.Width, ok.Height, 400, null, -1, false, true);
 
-        ok.Tiles[cut.X, cut.Y] = Tile.Wall;                     // koridoru kapat
+        ok.Tiles[cut.X, cut.Y] = Tile.Wall;                     // block the corridor
         int broken;
         int[,] regions = DungeonRegions.Compute(ok, out broken);
         int startRegion = DungeonRegions.At(regions, ok.StartRoom.Center);
@@ -153,7 +153,7 @@ public static class PCGExport
                   rep.Errors.Count + " errors: " + err);
     }
 
-    // ---------- 3) Graf + harita yan yana (Ekran 4) ----------
+    // ---------- 3) Graph + map side by side ----------
 
     [MenuItem("Tools/PCG/Graph + Map", false, 22)]
     public static void ExportGraphAndMap()
@@ -162,7 +162,7 @@ public static class PCGExport
 
         var cfg = new GeneratorConfig { Mode = GenerationMode.MissionGraph };
 
-        // Kilit-anahtarı olan, okunaklı boyda bir harita ara
+        // Look for a map with a lock and key, at a readable size
         Dungeon d = null;
         for (ulong s = 1; s <= 40; s++)
         {
@@ -192,8 +192,8 @@ public static class PCGExport
         Text(px, w, h, "THEN THE MAP", pad * 2 + side, top + side + 4, 2, Good, side);
 
         Text(px, w, h, "MISSION GRAPH  ->  MAP", pad, h - 32, 3, Title, w - pad * 2);
-        // İki satır da aynı ölçekte kalsın diye kısa tutuldu; uzun satır otomatik
-        // küçülüyor ve yan yana dengesiz duruyordu.
+        // Kept short so both lines have the same scale; a long line shrinks
+        // automatically and looked uneven next to the other.
         Text(px, w, h, "THE STRUCTURE COMES FIRST, THEN IT IS LAID OUT AS A MAP.",
              pad, h - 54, 2, Sub, w - pad * 2);
         Text(px, w, h, "EACH NODE ON THE LEFT IS THE ROOM WITH THE SAME NUMBER.",
@@ -208,7 +208,7 @@ public static class PCGExport
         Debug.Log("[PCG] Graph + map: " + d.Rooms.Count + " rooms, seed " + d.Seed);
     }
 
-    // ---------- 4) Bot report: 4 seviye, seviye başına 250 harita ----------
+    // ---------- 4) Bot report: 4 levels, 250 maps per level ----------
 
     [MenuItem("Tools/PCG/Bot Report (1000 maps)", false, 23)]
     public static void ExportBotReport()
@@ -241,7 +241,7 @@ public static class PCGExport
         EditorUtility.RevealInFinder(path);
     }
 
-    /// <summary>Kapatılınca haritayı ikiye bölen ilk koridor hücresi; yoksa (-1,-1).</summary>
+    /// <summary>The first corridor cell that splits the map in two when blocked; (-1,-1) if none.</summary>
     static Cell FindCutCorridor(Dungeon d, int before)
     {
         for (int x = 0; x < d.Width; x++)
@@ -252,14 +252,14 @@ public static class PCGExport
                 d.Tiles[x, y] = Tile.Wall;
                 int after;
                 DungeonRegions.Compute(d, out after);
-                d.Tiles[x, y] = Tile.Corridor;                  // geri al
+                d.Tiles[x, y] = Tile.Corridor;                  // undo
 
                 if (after > before) return new Cell(x, y);
             }
         return new Cell(-1, -1);
     }
 
-    // ---------- tuval ----------
+    // ---------- canvas ----------
 
     static Color32[] NewCanvas(int w, int h)
     {
@@ -269,9 +269,9 @@ public static class PCGExport
     }
 
     /// <summary>
-    /// maxWidth verilirse yazı sığana kadar küçültülür. Sabit ölçekle yazınca
-    /// başlıklar yan panele taşıp birbirinin üstüne biniyordu; metin uzunluğu
-    /// ölçülen sayılara bağlı olduğu için elle kısaltmak yetmiyor.
+    /// With maxWidth, the text shrinks until it fits. At a fixed scale, titles ran into the
+    /// next panel and overlapped. Text length depends on measured numbers, so
+    /// shortening it by hand was not enough.
     /// </summary>
     static void Text(Color32[] px, int w, int h, string body, int x, int y, int scale, Color32 col,
                      int maxWidth = 0)
@@ -286,7 +286,7 @@ public static class PCGExport
         });
     }
 
-    /// <summary>Renk/şekil açıklamasını görselin altına basar.</summary>
+    /// <summary>Draws the colour and shape legend at the bottom of the image.</summary>
     static void BlitLegend(Color32[] px, int w, int h, int x, int y, int lw, int lh)
     {
         Texture2D legend = DungeonMapTexture.RenderLegend(lw, lh);
@@ -309,7 +309,7 @@ public static class PCGExport
     static void SaveStrip(Texture2D[] parts, string[] captions, string[] details, Color32[] colors,
                           string footer, string file)
     {
-        const int pad = 16, capH = 44, footH = 96;   // açıklama şeridi + alt yazı
+        const int pad = 16, capH = 44, footH = 96;   // legend strip + caption
         int w = pad, mapH = 0;
         foreach (Texture2D t in parts) { w += t.width + pad; if (t.height > mapH) mapH = t.height; }
         int h = mapH + capH + footH + pad * 2;

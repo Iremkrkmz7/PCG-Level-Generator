@@ -9,20 +9,20 @@ class Program
         var gen = new DungeonGenerator(cfg);
         int fails = 0;
 
-        // 1) Determinizm: aynı seed => aynı hash
+        // 1) Determinism: same seed => same hash
         var a = gen.Generate(Rng.HashString("ankara"));
         var b = gen.Generate(Rng.HashString("ankara"));
         Console.WriteLine("Determinism: " + (a.ContentHash() == b.ContentHash() ? "OK" : "FAIL"));
         if (a.ContentHash() != b.ContentHash()) fails++;
 
-        // 2) Farklı seed => farklı harita
+        // 2) Different seed => different map
         var c = gen.Generate(Rng.HashString("izmir"));
         Console.WriteLine("Variety: " + (a.ContentHash() != c.ContentHash() ? "OK" : "FAIL"));
 
         Console.WriteLine(a.ToAscii());
         Console.WriteLine(a.Metrics);
 
-        // 3) Batch: 1000 seed, geçerlilik + süre
+        // 3) Batch: 1000 seeds, validity + time
         int invalid = 0; double total = 0; int attempts = 0;
         for (ulong s = 1; s <= 1000; s++)
         {

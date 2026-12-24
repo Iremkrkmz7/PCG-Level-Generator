@@ -1,27 +1,27 @@
 namespace PCG.Core
 {
     /// <summary>
-    /// Oda şekli. Dikdörtgen varsayımını kırar: L, U, artı, sütunlu salon.
-    /// Şablonlar Unity'den bağımsız; ScriptableObject yalnızca editörde veri
-    /// girişi için gerekirse eklenir, üretim bu tabloyu kullanır.
+    /// Room shape. Goes beyond the plain rectangle: L, U, plus and a hall with columns.
+    /// The templates do not depend on Unity. A ScriptableObject would only be added for
+    /// entering data in the editor; generation uses this table.
     /// </summary>
     public enum RoomShape { Rect, L, U, Plus, Pillars }
 
     /// <summary>
-    /// Bir odanın hangi hücrelerinin zemin olduğunu söyler.
+    /// Tells which cells of a room are floor.
     ///
-    /// Değişmez kural: ODA MERKEZİ HER ZAMAN ZEMİNDİR. Koridorlar merkeze doğru
-    /// kazılıyor, spawn'lar oda içinden seçiliyor ve doğrulayıcı merkezden BFS
-    /// yapıyor — merkez boşluğa denk gelse bunların hepsi sessizce kırılırdı.
+    /// Fixed rule: THE ROOM CENTRE IS ALWAYS FLOOR. Corridors are carved towards the centre,
+    /// spawns are picked inside the room, and the validator runs BFS from the centre.
+    /// If the centre were a hole, all of these would break without any error.
     /// </summary>
     public static class RoomShapes
     {
-        /// <summary>Odanın (lx, ly) yerel hücresi zemin mi?</summary>
+        /// <summary>Is the room's local cell (lx, ly) floor?</summary>
         public static bool IsFloor(RoomShape shape, int w, int h, int lx, int ly)
         {
             if (lx < 0 || ly < 0 || lx >= w || ly >= h) return false;
 
-            // Merkez her koşulda zemin: altındaki şekil ne derse desin
+            // The centre is always floor, whatever the shape says
             if (lx == w / 2 && ly == h / 2) return true;
 
             switch (shape)
@@ -34,7 +34,7 @@ namespace PCG.Core
             }
         }
 
-        /// <summary>Kesilen köşenin boyu; odanın küçük kenarının yarısından az.</summary>
+        /// <summary>Size of the corner that is cut off; less than half the room's shorter side.</summary>
         static int Cut(int w, int h)
         {
             int min = w < h ? w : h;
@@ -42,13 +42,13 @@ namespace PCG.Core
             return c < 2 ? 2 : c;
         }
 
-        /// <summary>L: sağ üst köşe kesilir.</summary>
+        /// <summary>L: the top right corner is cut off.</summary>
         static bool InCorner(int w, int h, int lx, int ly, int cut)
         {
             return lx >= w - cut && ly >= h - cut;
         }
 
-        /// <summary>Artı: dört köşe de kesilir.</summary>
+        /// <summary>Plus: all four corners are cut off.</summary>
         static bool InAnyCorner(int w, int h, int lx, int ly, int cut)
         {
             bool left = lx < cut, right = lx >= w - cut;
@@ -57,8 +57,8 @@ namespace PCG.Core
         }
 
         /// <summary>
-        /// U: üst kenardan ortaya doğru bir oyuk. Oyuk merkezin bir üstünden
-        /// başlar, böylece merkez sağlam kalır.
+        /// U: a notch from the top edge towards the middle. It starts one cell above
+        /// the centre, so the centre stays intact.
         /// </summary>
         static bool InNotch(int w, int h, int lx, int ly)
         {
@@ -66,16 +66,16 @@ namespace PCG.Core
             return lx >= x0 && lx < x1 && ly > h / 2;
         }
 
-        /// <summary>Sütunlu salon: iç kısımda düzenli aralıklı tek hücrelik sütunlar.</summary>
+        /// <summary>Hall with columns: single-cell columns at regular intervals inside.</summary>
         static bool IsPillar(int w, int h, int lx, int ly)
         {
-            if (lx < 2 || ly < 2 || lx >= w - 2 || ly >= h - 2) return false;   // kenarlar açık
+            if (lx < 2 || ly < 2 || lx >= w - 2 || ly >= h - 2) return false;   // the edges stay open
             return lx % 3 == 0 && ly % 3 == 0;
         }
 
         /// <summary>
-        /// Oda tipine uygun şekli seçer. Küçük odalar dikdörtgen kalır: 7'den dar
-        /// bir odada köşe kesince içeride kullanılabilir alan kalmıyor.
+        /// Picks a shape that suits the room type. Small rooms stay rectangular: cutting a corner
+        /// off a room narrower than 7 leaves no usable space inside.
         /// </summary>
         public static RoomShape Pick(RoomType type, int w, int h, Rng rng)
         {
@@ -83,13 +83,13 @@ namespace PCG.Core
 
             switch (type)
             {
-                // Boss ve hazine göze çarpsın: salon ya da artı
+                // Boss and treasure should stand out: a hall or a plus
                 case RoomType.Boss:
                     return rng.Chance(0.5f) ? RoomShape.Pillars : RoomShape.Plus;
                 case RoomType.Treasure:
                     return rng.Chance(0.5f) ? RoomShape.Plus : RoomShape.Rect;
 
-                // Başlangıç sade kalsın: oyuncu ilk odada kaybolmasın
+                // Keep the start simple so the player does not get lost in the first room
                 case RoomType.Start:
                     return RoomShape.Rect;
 

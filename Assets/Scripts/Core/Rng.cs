@@ -1,7 +1,7 @@
-// Saf C# — UnityEngine'e bağımlı değil. Aynı seed => her platformda aynı sayı dizisi.
+// Plain C#, no UnityEngine. The same seed gives the same numbers on every platform.
 namespace PCG.Core
 {
-    /// <summary>SplitMix64 tabanlı deterministik rastgele sayı üreteci.</summary>
+    /// <summary>Deterministic random number generator based on SplitMix64.</summary>
     public sealed class Rng
     {
         private readonly ulong _seed;
@@ -15,7 +15,7 @@ namespace PCG.Core
             _state = seed;
         }
 
-        /// <summary>"ankara" gibi metin seed'leri sayıya çevirir (FNV-1a).</summary>
+        /// <summary>Turns a text seed such as "ankara" into a number (FNV-1a).</summary>
         public static ulong HashString(string s)
         {
             ulong h = 14695981039346656037UL;
@@ -32,22 +32,22 @@ namespace PCG.Core
             return z ^ (z >> 31);
         }
 
-        /// <summary>[min, max) aralığında tam sayı.</summary>
+        /// <summary>Integer in [min, max).</summary>
         public int Range(int minInclusive, int maxExclusive)
         {
             if (maxExclusive <= minInclusive) return minInclusive;
             return minInclusive + (int)(NextULong() % (ulong)(maxExclusive - minInclusive));
         }
 
-        /// <summary>[0, 1) aralığında float.</summary>
+        /// <summary>Float in [0, 1).</summary>
         public float Value() { return (float)((NextULong() >> 40) / (double)(1UL << 24)); }
 
         public bool Chance(float p) { return Value() < p; }
 
         /// <summary>
-        /// Bağımsız alt akış. Örn. Fork("layout"), Fork("population").
-        /// Ana seed'den türetilir; diğer akışların ne kadar sayı tükettiğinden etkilenmez.
-        /// Böylece loot kodunu değiştirmek harita düzenini bozmaz.
+        /// Independent stream, for example Fork("layout") or Fork("population").
+        /// Derived from the main seed and unaffected by how many numbers other streams use.
+        /// So changing the loot code does not change the map layout.
         /// </summary>
         public Rng Fork(string stream)
         {

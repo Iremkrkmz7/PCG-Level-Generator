@@ -3,9 +3,9 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// Oynanan zindanın resmini Screenshots klasörüne çeker: biri oyuncunun gördüğü açı,
-/// biri bütün harita, biri de aynı haritanın sade (küp) hâli. Play sırasında çalışır;
-/// README görselleri için.
+/// Saves pictures of the dungeon being played to the Screenshots folder: the player's view,
+/// the whole map, and the same map as plain cubes. Works in Play mode;
+/// used for the README images.
 /// </summary>
 public static class DungeonPhoto
 {
@@ -48,7 +48,7 @@ public static class DungeonPhoto
         cam.farClipPlane = oldFar;
     }
 
-    /// <summary>Kamerayı, dolu hücrelerin tamamı kareye sığana kadar geri çeker.</summary>
+    /// <summary>Moves the camera back until all filled cells fit in the frame.</summary>
     static void FrameWholeMap(Camera cam, DungeonBuilder builder)
     {
         var d = builder.Current;
@@ -66,7 +66,7 @@ public static class DungeonPhoto
         for (float distance = 15f; distance < 300f; distance += 1f)
         {
             cam.transform.position = middle - cam.transform.forward * distance;
-            // Perspektifte yakın kenar aşağı taşar: haritayı karenin ortasına kaydır
+            // In perspective the near edge hangs lower: shift the map to the middle of the frame
             float low = cam.WorldToViewportPoint(corners[0]).y, high = cam.WorldToViewportPoint(corners[3]).y;
             float viewHeight = 2f * distance * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
             cam.transform.position += cam.transform.up * ((low + high) * 0.5f - 0.5f) * viewHeight;

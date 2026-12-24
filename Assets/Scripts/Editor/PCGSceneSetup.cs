@@ -6,13 +6,13 @@ using UnityEngine.AI;
 using UnityEngine.UI;
 
 /// <summary>
-/// Aşama 0 sahnesini tek tıkla kurar: prefablar, Dungeon, GameManager, Player, kamera, UI.
-/// Tekrar çalıştırılabilir — var olan objeleri isimlerinden bulup yeniden kullanır.
+/// Sets up the scene in one click: prefabs, Dungeon, GameManager, Player, camera, UI.
+/// Can be run again: it finds existing objects by name and reuses them.
 ///
-/// Yükseklik şeması (DungeonBuilder ile uyumlu olmalı):
-///   zemin küpü (1,1,1) y=0   -> üst yüzey y=0.5, NavMesh buraya oturur
-///   duvar küpü (1,2,1) y=0.5 -> üst y=1.5
-///   oyuncu/düşman kapsülü    -> collider center (0,1,0) height 2, dünyada y 0.5..2.5
+/// Height scheme (must match DungeonBuilder):
+///   floor cube (1,1,1) y=0   -> top at y=0.5, where the NavMesh lies
+///   wall cube (1,2,1) y=0.5  -> top at y=1.5
+///   player/enemy capsule     -> collider center (0,1,0) height 2, y 0.5..2.5 in the world
 ///   coin y=1.0, exit trigger y 0..3
 /// </summary>
 public static class PCGSceneSetup
@@ -26,16 +26,16 @@ public static class PCGSceneSetup
         EnsureFolder("Prefabs");
         EnsureFolder("Materials");
 
-        // 1) Materyaller
+        // 1) Materials
         Material matFloor = Mat("M_Floor", new Color(0.62f, 0.60f, 0.56f));
         Material matWall = Mat("M_Wall", new Color(0.24f, 0.25f, 0.30f));
         Material matCoin = Mat("M_Coin", new Color(1.00f, 0.80f, 0.10f));
         Material matExit = Mat("M_Exit", new Color(0.20f, 0.90f, 0.45f));
         Material matEnemy = Mat("M_Enemy", new Color(0.85f, 0.22f, 0.22f));
         Material matPlayer = Mat("M_Player", new Color(0.25f, 0.55f, 0.95f));
-        Material matKey = Mat("M_Key", new Color(0.35f, 0.67f, 0.96f));    // haritadaki mavi
+        Material matKey = Mat("M_Key", new Color(0.35f, 0.67f, 0.96f));    // the blue on the map
 
-        // 2) Prefablar
+        // 2) Prefabs
         GameObject floorPf = SavePrefab("Floor", BuildFloor(matFloor));
         GameObject wallPf = SavePrefab("Wall", BuildWall(matWall));
         GameObject coinPf = SavePrefab("Coin", BuildCoin(matCoin));
@@ -44,20 +44,20 @@ public static class PCGSceneSetup
         GameObject keyPf = SavePrefab("Key", BuildKey(matKey));
         GameObject doorPf = SavePrefab("Door", BuildDoor(matKey));
 
-        // 3) UI (gameOver / win yazıları, başlangıçta kapalı)
+        // 3) UI (game over / win texts, hidden at the start)
         GameObject gameOverText, winText;
         BuildUI(out gameOverText, out winText);
 
-        // 4) Player + kamera
+        // 4) Player + camera
         GameObject playerGo = BuildPlayer(matPlayer);
         NavMeshAgent playerAgent = playerGo.GetComponent<NavMeshAgent>();
         AttachCamera(playerGo);
 
-        // 5) Dungeon objesi
+        // 5) Dungeon object
         GameObject dungeonGo = Find("Dungeon");
         dungeonGo.transform.position = Vector3.zero;
         var surface = Need<NavMeshSurface>(dungeonGo);
-        surface.collectObjects = CollectObjects.Children;   // DungeonRoot bunun altında kuruluyor
+        surface.collectObjects = CollectObjects.Children;   // DungeonRoot is built under this
         var builder = Need<DungeonBuilder>(dungeonGo);
         builder.floorPrefab = floorPf;
         builder.wallPrefab = wallPf;
@@ -78,9 +78,9 @@ public static class PCGSceneSetup
         level.builder = builder;
         level.winText = winText;
         level.levelCount = 4;
-        level.baseConfig.CaptureSteps = true;              // F1 panelindeki aşama görselleştirici için
-        Need<DungeonDebugUI>(managerGo);                   // F1 kontrol paneli (kendini koddan kurar)
-        if (string.IsNullOrEmpty(level.seedText)) level.seedText = "ankara";  // tekrarlanabilir ilk test
+        level.baseConfig.CaptureSteps = true;              // for the step viewer in the F1 panel
+        Need<DungeonDebugUI>(managerGo);                   // F1 control panel (builds itself from code)
+        if (string.IsNullOrEmpty(level.seedText)) level.seedText = "ankara";  // repeatable first test
         EditorUtility.SetDirty(level);
 
         AssetDatabase.SaveAssets();
@@ -90,13 +90,13 @@ public static class PCGSceneSetup
         Selection.activeGameObject = dungeonGo;
     }
 
-    // ---------- prefab gövdeleri ----------
+    // ---------- prefab bodies ----------
 
     static GameObject BuildFloor(Material m)
     {
         var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        go.transform.localScale = Vector3.one;           // üst yüzey y=+0.5
-        Paint(go, m);                                    // BoxCollider kalıyor: Player.cs raycast'i buna çarpıyor
+        go.transform.localScale = Vector3.one;           // top at y=+0.5
+        Paint(go, m);                                    // the BoxCollider stays: the raycast in Player.cs hits it
         return go;
     }
 
@@ -120,7 +120,7 @@ public static class PCGSceneSetup
 
     static GameObject BuildExit(Material m)
     {
-        // Kök boş: trigger yüksek olmalı, yoksa y=0'da doğup oyuncuya hiç değmez
+        // Empty root: the trigger must be tall, or it spawns at y=0 and never touches the player
         var root = new GameObject("Exit");
         var box = root.AddComponent<BoxCollider>();
         box.isTrigger = true;
@@ -131,14 +131,14 @@ public static class PCGSceneSetup
         var pad = GameObject.CreatePrimitive(PrimitiveType.Cube);
         pad.name = "Visual";
         pad.transform.SetParent(root.transform, false);
-        pad.transform.localPosition = new Vector3(0f, 0.56f, 0f);   // zemin üstünün hemen üstü
+        pad.transform.localPosition = new Vector3(0f, 0.56f, 0f);   // just above the floor
         pad.transform.localScale = new Vector3(0.9f, 0.1f, 0.9f);
         Paint(pad, m);
         StripCollider(pad);
         return root;
     }
 
-    /// <summary>Alınabilir anahtar: küçük mavi küre, trigger.</summary>
+    /// <summary>Key to pick up: small blue sphere, trigger.</summary>
     static GameObject BuildKey(Material m)
     {
         var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -150,9 +150,9 @@ public static class PCGSceneSetup
     }
 
     /// <summary>
-    /// Kilitli kapı: koridor hücresini dolduran mavi levha. NavMeshObstacle carving
-    /// ile kapalıyken NavMesh'i oyar — oyuncu gerçekten geçemez, sadece görsel değil.
-    /// Görsel ayrı çocukta: Door.cs açılınca onu kapatıyor, obstacle kökte kalıyor.
+    /// Locked door: a blue slab that fills the corridor cell. NavMeshObstacle carving cuts
+    /// the NavMesh while it is closed, so the player really cannot get through.
+    /// The visual is a separate child: Door.cs hides it on opening, the obstacle stays on the root.
     /// </summary>
     static GameObject BuildDoor(Material m)
     {
@@ -162,7 +162,7 @@ public static class PCGSceneSetup
         obstacle.shape = NavMeshObstacleShape.Box;
         obstacle.center = new Vector3(0f, 1f, 0f);
         obstacle.size = new Vector3(1f, 2f, 1f);
-        obstacle.carving = true;                 // NavMesh'i oy: yol gerçekten kesilsin
+        obstacle.carving = true;                 // carve the NavMesh: really block the way
 
         var vis = GameObject.CreatePrimitive(PrimitiveType.Cube);
         vis.name = "Visual";
@@ -170,7 +170,7 @@ public static class PCGSceneSetup
         vis.transform.localPosition = new Vector3(0f, 1f, 0f);
         vis.transform.localScale = new Vector3(0.9f, 1.8f, 0.25f);
         Paint(vis, m);
-        StripCollider(vis);                      // engel NavMeshObstacle, collider gerekmez
+        StripCollider(vis);                      // NavMeshObstacle does the blocking, no collider needed
 
         root.AddComponent<Door>().visual = vis;
         return root;
@@ -181,9 +181,9 @@ public static class PCGSceneSetup
         var root = new GameObject("Enemy");
         Capsule(root, m);
         var agent = root.AddComponent<NavMeshAgent>();
-        agent.radius = 0.25f;                            // 1 hucrelik koridora sigmali
+        agent.radius = 0.25f;                            // must fit a corridor 1 cell wide
         agent.height = 2f;
-        agent.speed = 2.2f;                              // DungeonBuilder config'ten eziyor
+        agent.speed = 2.2f;                              // DungeonBuilder overrides this from the config
         root.AddComponent<NPC>();
         return root;
     }
@@ -191,20 +191,20 @@ public static class PCGSceneSetup
     static GameObject BuildPlayer(Material m)
     {
         GameObject root = Find("Player");
-        root.tag = "Player";                             // Unity'nin yerleşik tag'i
+        root.tag = "Player";                             // Unity's built-in tag
         root.transform.position = Vector3.zero;
 
         if (root.transform.Find("Visual") == null) Capsule(root, m);
 
         var agent = Need<NavMeshAgent>(root);
-        agent.radius = 0.25f;                            // 1 hucrelik koridora sigmali
+        agent.radius = 0.25f;                            // must fit a corridor 1 cell wide
         agent.height = 2f;
         agent.speed = 5f;
         agent.angularSpeed = 720f;
         agent.acceleration = 30f;
 
-        // NavMeshAgent transform'u doğrudan taşır. Rigidbody olmadan OnTriggerEnter
-        // hiç çalışmaz -> coin ve exit sessizce ölü kalır. Kinematic ki fizik çakışmasın.
+        // NavMeshAgent moves the transform directly. Without a Rigidbody, OnTriggerEnter never
+        // runs -> coin and exit silently do nothing. Kinematic, so physics does not interfere.
         var rb = Need<Rigidbody>(root);
         rb.isKinematic = true;
         rb.useGravity = false;
@@ -213,7 +213,7 @@ public static class PCGSceneSetup
         return root;
     }
 
-    /// <summary>Kapsül gövde + collider. Collider center (0,1,0) ki kapsül zeminin üstünde dursun.</summary>
+    /// <summary>Capsule body + collider. The collider center is (0,1,0) so the capsule stands on the floor.</summary>
     static void Capsule(GameObject root, Material m)
     {
         var cap = root.GetComponent<CapsuleCollider>();
@@ -228,7 +228,7 @@ public static class PCGSceneSetup
         vis.transform.localPosition = new Vector3(0f, 1f, 0f);
         vis.transform.localScale = new Vector3(0.8f, 1f, 0.8f);
         Paint(vis, m);
-        StripCollider(vis);                              // çift collider olmasın
+        StripCollider(vis);                              // avoid a second collider
     }
 
     static void AttachCamera(GameObject player)
@@ -278,11 +278,11 @@ public static class PCGSceneSetup
         rt.anchoredPosition = Vector2.zero;
         rt.sizeDelta = new Vector2(600f, 120f);
 
-        go.SetActive(false);                             // oyun içinde açılıyor
+        go.SetActive(false);                             // shown during the game
         return go;
     }
 
-    /// <summary>Unity 2022+ yerleşik font adı LegacyRuntime.ttf; eski adı Arial.ttf.</summary>
+    /// <summary>The built-in font is LegacyRuntime.ttf in Unity 2022+; it used to be Arial.ttf.</summary>
     static Font BuiltinFont()
     {
         Font f = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -290,7 +290,7 @@ public static class PCGSceneSetup
         return f;
     }
 
-    // ---------- yardımcılar ----------
+    // ---------- helpers ----------
 
     static void EnsureFolder(string leaf)
     {
@@ -333,7 +333,7 @@ public static class PCGSceneSetup
         return pf;
     }
 
-    /// <summary>Sahnedeki objeyi isminden bulur, yoksa oluşturur. Script tekrar çalışabilsin diye.</summary>
+    /// <summary>Finds the object in the scene by name, or creates it, so the script can be run again.</summary>
     static GameObject Find(string name)
     {
         GameObject go = GameObject.Find(name);

@@ -3,17 +3,17 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// "Simülasyon gerçek oyunla ne kadar tutuyor?" ölçümü: Play'e girer, botu oynatır,
-/// tabloyu Screenshots/ altına yazar ve Play'den çıkar.
+/// Measures how well the simulation matches the real game: enters Play mode, has the bot
+/// play, writes the table to Screenshots/ and leaves Play mode.
 /// </summary>
 public static class BotMeasureMenu
 {
-    const string Flag = "PCG.BotMeasure";      // Play'e girerken domain yenilenir; niyet burada saklanır
+    const string Flag = "PCG.BotMeasure";      // The domain reloads on entering Play mode; the intent is kept here
     const string OutFile = "Screenshots/bot-in-game.md";
     const int Maps = 30;
     const float Speed = 3f;
 
-    static bool? background;                   // ölçümden önceki ayar; Play biterken geri konur
+    static bool? background;                   // the setting before the measurement; restored when Play mode ends
 
     [MenuItem("Tools/PCG/Measure Bot In Game (30 maps)", false, 24)]
     static void Measure()
@@ -47,7 +47,7 @@ public static class BotMeasureMenu
         }
 
         background = Application.runInBackground;
-        Application.runInBackground = true;        // Unity arkadayken de sürsün
+        Application.runInBackground = true;        // keep going while Unity is in the background
         bot.StartCoroutine(bot.CompareWithSimulation(Maps, Speed, (table, finished) =>
         {
             Directory.CreateDirectory(Path.GetDirectoryName(OutFile));

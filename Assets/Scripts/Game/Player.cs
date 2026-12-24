@@ -12,7 +12,7 @@ public class Player : MonoBehaviour
     }
     void Update()
     {
-      // Panele tıklamak karakteri yürütmesin: kaydırıcı çekilirken arkadaki zemine gidiyordu
+      // Clicking the panel must not move the character: dragging a slider used to hit the floor behind it
       var ui = UnityEngine.EventSystems.EventSystem.current;
       bool onPanel = ui != null && ui.IsPointerOverGameObject();
 

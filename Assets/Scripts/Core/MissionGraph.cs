@@ -3,11 +3,11 @@ using System.Text;
 
 namespace PCG.Core
 {
-    /// <summary>Görev grafındaki düğüm türü. Oyuncunun o noktada ne yaptığını anlatır.</summary>
+    /// <summary>Node type in the mission graph. Says what the player does at that point.</summary>
     public enum NodeKind { Start, Combat, Key, Treasure, Boss }
 
     /// <summary>
-    /// Kenar türü. Shortcut bir bağlantıdır, bir mekân değil — bu yüzden düğüm değil kenar.
+    /// Edge type. A shortcut is a connection, not a place, so it is an edge and not a node.
     /// </summary>
     public enum EdgeKind { Normal, Locked, Shortcut }
 
@@ -15,7 +15,7 @@ namespace PCG.Core
     {
         public int Id;
         public NodeKind Kind;
-        public int KeyId = -1;          // Key düğümü hangi anahtarı taşıyor (-1 = anahtar değil)
+        public int KeyId = -1;          // which key this Key node holds (-1 = not a key)
 
         public override string ToString()
         {
@@ -27,7 +27,7 @@ namespace PCG.Core
     {
         public int From, To;
         public EdgeKind Kind;
-        public int KeyId;               // Locked kenarı hangi anahtarla açılıyor (-1 = kilitli değil)
+        public int KeyId;               // which key opens this Locked edge (-1 = not locked)
 
         public MissionEdge(int from, int to, EdgeKind kind, int keyId)
         {
@@ -36,13 +36,13 @@ namespace PCG.Core
     }
 
     /// <summary>
-    /// Görev grafı üretim kuralları. Haritayla ilgisi yok, sadece yapı.
-    /// [Serializable]: Unity Inspector'da GeneratorConfig'in altında görünsün diye.
+    /// Rules for making the mission graph. Only structure, nothing about the map.
+    /// [Serializable]: so it shows under GeneratorConfig in the Unity Inspector.
     /// </summary>
     [System.Serializable]
     public class MissionConfig
     {
-        public int MinCriticalPath = 4;     // Start ve Boss dahil omurga düğüm sayısı
+        public int MinCriticalPath = 4;     // number of main path nodes, including Start and Boss
         public int MaxCriticalPath = 7;
         public int LockKeyPairs = 1;
         public int Cycles = 1;
@@ -51,12 +51,12 @@ namespace PCG.Core
     }
 
     /// <summary>
-    /// Oyuncunun ne yapacağını anlatan soyut graf: Start → savaş → anahtar →
-    /// kilitli kapı → boss. Haritadan tamamen bağımsız; koordinat, oda, koridor yok.
+    /// Abstract graph of what the player will do: Start → combat → key →
+    /// locked door → boss. Independent of the map: no coordinates, rooms or corridors.
     ///
-    /// Mevcut üretici önce uzayı kuruyor (odaları at, komşuları bağla), yapı bunun
-    /// yan ürünü oluyordu — hazine odası 16 haritanın 6'sında hiç çıkmıyordu.
-    /// Burada sıra ters: önce yapı kurulur, sonra haritaya yerleştirilir (Aşama 2.2).
+    /// Classic mode builds the space first (scatter rooms, connect neighbours) and structure
+    /// is a side effect: 6 of 16 maps had no treasure room at all.
+    /// Here the order is reversed: structure first, then it is laid out on the map.
     /// </summary>
     public sealed class MissionGraph
     {
@@ -77,8 +77,8 @@ namespace PCG.Core
         }
 
         /// <summary>
-        /// Elindeki anahtarlarla nereye gidilebiliyor. Kilitli kenar yalnızca anahtarı
-        /// varsa geçilir; diğer kenarlar iki yönlü (oyuncu geri dönebilir).
+        /// Where the player can get with the keys in hand. A locked edge needs its key;
+        /// other edges work both ways (the player can go back).
         /// </summary>
         public bool[] Reachable(HashSet<int> keys)
         {
@@ -107,12 +107,12 @@ namespace PCG.Core
         }
 
         /// <summary>
-        /// Graf çözülebilir mi: anahtar topla → açılan kapılardan geç → tekrar ara,
-        /// yeni anahtar çıkmayana kadar. Sonunda Boss'a varılıyorsa çözülebilir.
+        /// Can the graph be solved? Collect keys → go through the doors they open → search again,
+        /// until no new key turns up. If Boss is reachable in the end, it can.
         ///
-        /// "Anahtar kapıdan önce gelsin" tek başına yetmez: iki kilit varsa ikinci
-        /// anahtar birinci kapının ardında olabilir. O da geçerli — ama zincir
-        /// sırayla çözülebilmeli. Bu döngü tam olarak onu kontrol ediyor.
+        /// "The key comes before its door" is not enough: with two locks, the second key may
+        /// be behind the first door. That is fine too, but the chain must be solvable
+        /// in order. This loop checks exactly that.
         /// </summary>
         public bool IsSolvable()
         {
@@ -128,7 +128,7 @@ namespace PCG.Core
                     if (seen[i] && Nodes[i].Kind == NodeKind.Key && Nodes[i].KeyId >= 0)
                         keys.Add(Nodes[i].KeyId);
 
-                if (keys.Count == before) break;      // yeni anahtar çıkmadı, durum sabit
+                if (keys.Count == before) break;      // no new key, nothing changes any more
             }
 
             return BossId >= 0 && seen[BossId];
@@ -141,7 +141,7 @@ namespace PCG.Core
             return n;
         }
 
-        /// <summary>Debug çıktısı: her düğüm ve ondan çıkan kenarlar.</summary>
+        /// <summary>Debug output: every node and the edges leaving it.</summary>
         public string ToAscii()
         {
             var sb = new StringBuilder();

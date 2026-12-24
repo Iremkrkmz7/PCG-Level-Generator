@@ -3,25 +3,25 @@ using System.Collections.Generic;
 namespace PCG.Core
 {
     /// <summary>
-    /// Bir oda tipinin haritada nerede durabileceği. Kurallar koda değil bu tabloya
-    /// yazılır (GeneratorConfig.RoomRules), Inspector'dan değiştirilebilir.
+    /// Where a room type may be on the map. The rules live in this table
+    /// (GeneratorConfig.RoomRules), not in code, and can be edited in the Inspector.
     /// </summary>
     [System.Serializable]
     public class RoomRule
     {
         public RoomType Type;
-        public int MinDepth;                // Start'a en az bu kadar oda uzak
-        public int MaxCount = 1;            // Classic'te en fazla kaç oda (MissionGraph'ta sayıyı graf belirler)
+        public int MinDepth;                // at least this many rooms away from Start
+        public int MaxCount = 1;            // most rooms of this type in Classic (in MissionGraph the graph sets the number)
         public List<RoomType> ForbiddenNeighbors = new List<RoomType>();
     }
 
     /// <summary>
-    /// Kural tablosunu uygular. Üretici oda tipi seçerken, doğrulayıcı biten haritayı
-    /// denetlerken aynı tabloya bakar; iki yerde ayrı kural yazılmaz.
+    /// Applies the rule table. The generator uses it to choose room types and the validator
+    /// to check the finished map, so no rule is written twice.
     /// </summary>
     public static class RoomRules
     {
-        /// <summary>Oda bu tipe dönüşebilir mi (sayı sınırı dahil)?</summary>
+        /// <summary>Can the room become this type, count limit included?</summary>
         public static bool Allows(Dungeon d, Room room, RoomType type, List<RoomRule> rules)
         {
             foreach (RoomRule rule in rules)
@@ -36,7 +36,7 @@ namespace PCG.Core
             return true;
         }
 
-        /// <summary>Biten haritada tabloya uymayan odaları rapora ekler.</summary>
+        /// <summary>Adds the rooms that break the table to the report of a finished map.</summary>
         public static void Validate(Dungeon d, List<RoomRule> rules, ValidationReport rep)
         {
             foreach (RoomRule rule in rules)
@@ -48,7 +48,7 @@ namespace PCG.Core
                 }
         }
 
-        /// <summary>Derinlik ve komşuluk ihlalinin açıklaması; ihlal yoksa null.</summary>
+        /// <summary>Describes a depth or neighbour violation; null if there is none.</summary>
         private static string Violation(Dungeon d, Room room, RoomRule rule)
         {
             if (room.Depth < rule.MinDepth)

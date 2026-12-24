@@ -6,7 +6,7 @@ public class Coin : MonoBehaviour
     {
         if (other.CompareTag("Player"))
         {
-            LevelManager.Instance.CoinCollected();   // eskiden LevelGenerator.Instance
+            LevelManager.Instance.CoinCollected();   // used to be LevelGenerator.Instance
             Destroy(gameObject);
         }
     }

@@ -3,14 +3,14 @@ using System.Collections.Generic;
 namespace PCG.Core
 {
     /// <summary>
-    /// Görev grafını üretir (saf C#). Dört adım:
-    ///   1. Omurga     Start → Combat... → Boss zinciri
-    ///   2. Kilit      omurgadaki bir kenar kilitlenir, anahtarı ONDAN ÖNCEKİ bir düğüme asılır
-    ///   3. Döngü      ileri bir düğümden geriye kestirme
-    ///   4. Yan dal    çıkmaz uçlar; bir kısmı hazine olur
+    /// Builds the mission graph (plain C#) in four steps:
+    ///   1. Main path     Start → Combat... → Boss chain
+    ///   2. Locks         one main path edge is locked, its key hangs on a node BEFORE it
+    ///   3. Loops         a shortcut from a later node back to an earlier one
+    ///   4. Side branches dead ends; some of them become treasure
     ///
-    /// Hazine artık garanti: grafta bir düğüm olarak var, haritada "şans eseri uygun
-    /// bir çıkmaz uç kaldıysa" ortaya çıkmıyor.
+    /// Treasure is guaranteed: it is a node in the graph, and no longer depends on
+    /// a suitable dead end happening to be left on the map.
     /// </summary>
     public static class MissionGraphBuilder
     {
@@ -26,10 +26,10 @@ namespace PCG.Core
             return g;
         }
 
-        /// <summary>Start → Combat... → Boss. Dönen liste omurga düğümlerinin id'leri.</summary>
+        /// <summary>Start → Combat... → Boss. Returns the ids of the main path nodes.</summary>
         static List<int> BuildSpine(MissionGraph g, MissionConfig cfg, Rng rng)
         {
-            int min = cfg.MinCriticalPath < 3 ? 3 : cfg.MinCriticalPath;   // Start + ara + Boss
+            int min = cfg.MinCriticalPath < 3 ? 3 : cfg.MinCriticalPath;   // Start + middle + Boss
             int max = cfg.MaxCriticalPath < min ? min : cfg.MaxCriticalPath;
             int length = rng.Range(min, max + 1);
 
@@ -46,29 +46,29 @@ namespace PCG.Core
         }
 
         /// <summary>
-        /// Omurgadaki kenarları kilitler. Kilit omurga indeksi g ise anahtar yalnızca
-        /// indeksi g'den küçük bir düğüme asılabilir — kapıya varmadan anahtara
-        /// ulaşılabilsin diye. Kilitler soldan sağa yerleştirilir ki zincir çözülebilsin.
+        /// Locks edges on the main path. If the lock is at main path index g, its key may only
+        /// hang on a node with an index below g, so the key can be reached before
+        /// the door. Locks are placed left to right so the chain can be solved.
         /// </summary>
         static void AddLocks(MissionGraph g, MissionConfig cfg, Rng rng, List<int> spine)
         {
-            // En az bir düğüm kapıdan önce kalmalı; son kenar Boss'a gidiyor, o da kilitlenebilir
+            // At least one node must come before the door; the last edge leads to Boss and can be locked too
             int usableEdges = spine.Count - 1;
             int pairs = cfg.LockKeyPairs;
-            if (pairs > usableEdges - 1) pairs = usableEdges - 1;      // her kilide "öncesi" lazım
+            if (pairs > usableEdges - 1) pairs = usableEdges - 1;      // every lock needs something before it
             if (pairs < 0) pairs = 0;
 
             int gateIndex = 0;
             for (int k = 0; k < pairs; k++)
             {
-                // Kilitler sırayla ilerler: bir öncekinin solunda kalmasın
+                // Locks move forward in order: never to the left of the previous one
                 int lo = gateIndex + 1;
                 int hi = usableEdges - (pairs - k - 1);
                 if (lo >= hi) break;
 
                 gateIndex = rng.Range(lo, hi);
 
-                // Kenarı kilitle: listeyi yeniden kurmak yerine yerinde değiştir
+                // Lock the edge in place instead of rebuilding the list
                 for (int e = 0; e < g.Edges.Count; e++)
                 {
                     MissionEdge edge = g.Edges[e];
@@ -77,7 +77,7 @@ namespace PCG.Core
                     break;
                 }
 
-                // Anahtar: kapıdan önceki bir omurga düğümünden çıkan yan dalda
+                // Key: on a side branch from a main path node before the door
                 int anchor = spine[rng.Range(0, gateIndex + 1)];
                 int key = g.AddNode(NodeKind.Key, k).Id;
                 g.AddEdge(anchor, key);
@@ -85,23 +85,23 @@ namespace PCG.Core
         }
 
         /// <summary>
-        /// Kestirme: ileri bir omurga düğümünden geriye. Ana yol + dönüş yolu —
-        /// Unexplored'un cyclic generation dediği kalıp. Ağaç hissini kırar.
+        /// Shortcut: from a later main path node back to an earlier one. A main route plus a way
+        /// back, the pattern Unexplored calls cyclic generation. Makes the map feel less like a tree.
         /// </summary>
         static void AddCycles(MissionGraph g, MissionConfig cfg, Rng rng, List<int> spine)
         {
             for (int c = 0; c < cfg.Cycles; c++)
             {
-                if (spine.Count < 4) return;                  // kestirmeye yer yok
+                if (spine.Count < 4) return;                  // no space for a shortcut
 
-                int to = rng.Range(0, spine.Count - 3);       // geriye bağlanacak düğüm
-                int from = rng.Range(to + 2, spine.Count);    // en az iki adım ileriden
+                int to = rng.Range(0, spine.Count - 3);       // the node to connect back to
+                int from = rng.Range(to + 2, spine.Count);    // from at least two steps ahead
 
-                // Start'tan Boss'a doğrudan kestirme bütün görevi atlatır; bir önceki odaya bağla
+                // A direct shortcut from Start to Boss would skip the whole mission; use the room before it
                 if (to == 0 && from == spine.Count - 1) from--;
 
-                // Kestirme kilitli kapının etrafından dolaşmasın: kilidi aşıyorsa o da
-                // aynı anahtarla açılır. İki kilidi birden aşamaz, ilki boşa düşerdi.
+                // A shortcut must not go around the locked door: if it crosses the lock, the same key
+                // opens it too. It cannot cross two locks, or the first would be pointless.
                 int key = -1;
                 for (int i = from - 1; i >= to; i--)
                 {
@@ -110,14 +110,14 @@ namespace PCG.Core
                     if (key >= 0) { to = i + 1; break; }
                     key = gate;
                 }
-                if (from - to < 2) continue;                  // arada atlanacak oda kalmadı
+                if (from - to < 2) continue;                  // no room left to skip in between
 
                 if (key >= 0) g.AddEdge(spine[from], spine[to], EdgeKind.Locked, key);
                 else g.AddEdge(spine[from], spine[to], EdgeKind.Shortcut);
             }
         }
 
-        /// <summary>Omurganın i. kenarı kilitliyse anahtar numarası, değilse -1.</summary>
+        /// <summary>Key number if main path edge i is locked, otherwise -1.</summary>
         static int GateAt(MissionGraph g, List<int> spine, int i)
         {
             foreach (MissionEdge e in g.Edges)
@@ -126,8 +126,8 @@ namespace PCG.Core
         }
 
         /// <summary>
-        /// Yan dallar: omurgadan çıkan çıkmaz uçlar. TreasureCount kadarı hazine olur,
-        /// kalanı savaş odası. Hazine Boss'a çok yakın olmasın diye son düğüm hariç.
+        /// Side branches: dead ends off the main path. TreasureCount of them become treasure,
+        /// the rest combat rooms. The last node is left out so treasure is not too close to Boss.
         /// </summary>
         static void AddBranches(MissionGraph g, MissionConfig cfg, Rng rng, List<int> spine)
         {
@@ -136,17 +136,17 @@ namespace PCG.Core
 
             for (int i = 0; i < total; i++)
             {
-                int anchor = spine[rng.Range(0, spine.Count - 1)];     // Boss'a dal asma
+                int anchor = spine[rng.Range(0, spine.Count - 1)];     // no branches on Boss
 
                 NodeKind kind = NodeKind.Combat;
                 if (treasureLeft > 0)
                 {
-                    // Kalan dal sayısı kalan hazine kadarsa hepsi hazine olmalı
+                    // If only as many branches as treasures are left, all of them must be treasure
                     bool mustTakeIt = (total - i) <= treasureLeft;
                     if (mustTakeIt || rng.Chance(0.5f)) { kind = NodeKind.Treasure; treasureLeft--; }
                 }
 
-                // Hazine Start'ın dibinde olmasın: ödül için biraz ilerlemek gereksin
+                // Treasure should not be right next to Start: the player has to go some way for it
                 if (kind == NodeKind.Treasure && anchor == spine[0]) anchor = spine[rng.Range(1, spine.Count - 1)];
 
                 int branch = g.AddNode(kind).Id;

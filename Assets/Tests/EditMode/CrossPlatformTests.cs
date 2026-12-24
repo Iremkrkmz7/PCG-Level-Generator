@@ -2,11 +2,11 @@ using NUnit.Framework;
 using PCG.Core;
 
 /// <summary>
-/// "Aynı seed, aynı harita" yalnızca aynı programda değil, her yerde geçerli olmalı.
-/// Beklenen değerler Unity dışında (.NET) hesaplandı; bu test Unity içinde (Mono) da koşar.
+/// "Same seed, same map" must hold everywhere, not just within one program.
+/// The expected values were computed outside Unity (.NET); this test also runs inside Unity (Mono).
 ///
-/// Üretimi BİLEREK değiştirdiysen değerler değişir: hata mesajındaki yeni değeri buraya yaz.
-/// Değiştirmediysen ondalıklı bir hesap platforma göre farklı yuvarlanıyordur.
+/// If you changed generation ON PURPOSE, the values change: copy the new one from the error message.
+/// If you did not, some floating point maths is rounding differently per platform.
 /// </summary>
 public class CrossPlatformTests
 {

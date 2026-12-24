@@ -3,16 +3,16 @@ using System.Collections.Generic;
 namespace PCG.Core
 {
     /// <summary>
-    /// Bowyer–Watson Delaunay üçgenlemesi (saf C#, UnityEngine yok).
+    /// Bowyer-Watson Delaunay triangulation (plain C#, no UnityEngine).
     ///
-    /// Neden gerekli: oda bağlantıları tam graf üzerinden seçilince harita boyunca
-    /// uzanan saçma uzun koridorlar çıkıyordu. Delaunay, her odayı yalnızca uzaysal
-    /// komşularıyla aday olarak eşleştirir; MST ve döngü kenarları bu daraltılmış
-    /// kümeden seçilince koridorlar yerel ve okunur kalır.
+    /// Why it is needed: choosing room links from the complete graph gave absurdly long
+    /// corridors across the map. Delaunay pairs each room only with its spatial neighbours.
+    /// The MST and loop edges are picked from that smaller set, so corridors stay local
+    /// and readable.
     ///
-    /// Determinizm: rastgelelik kullanmaz, girdi sırası sabit olduğu sürece çıktı da
-    /// sabittir. Kayan nokta karşılaştırmaları double ile yapılır; noktalar grid
-    /// hücresi (tam sayı) olduğu için eşik sorunları pratikte oluşmaz.
+    /// Determinism: no randomness, so the output is fixed as long as the input order is.
+    /// Floating point comparisons use double; the points are grid cells (integers), so
+    /// threshold problems do not come up in practice.
     /// </summary>
     public static class Delaunay
     {
@@ -24,10 +24,10 @@ namespace PCG.Core
         }
 
         /// <summary>
-        /// Noktaların Delaunay üçgenlemesindeki benzersiz kenarlar.
-        /// Nokta sayısı 3'ten az ya da tüm noktalar aynı doğru üzerindeyse üçgen
-        /// oluşmaz; bu durumda boş liste döner ve çağıran tarafın yedeğe düşmesi gerekir.
-        /// Kenarlar (A &lt; B) normalize edilmiş ve (A, B) sırasına göre sıralanmıştır.
+        /// Unique edges of the Delaunay triangulation of the points.
+        /// With fewer than 3 points, or all points on one line, there are no triangles;
+        /// the list is then empty and the caller has to use a fallback.
+        /// Edges are normalised (A &lt; B) and sorted by (A, B).
         /// </summary>
         public static List<Edge> Edges(IList<Cell> points)
         {
@@ -35,7 +35,7 @@ namespace PCG.Core
             int n = points.Count;
             if (n < 3) return result;
 
-            // Tüm noktaları içine alan süper üçgen: köşeleri n, n+1, n+2 indisleriyle temsil edilir
+            // Super triangle around all points: its corners have the indices n, n+1, n+2
             double minX = points[0].X, maxX = minX, minY = points[0].Y, maxY = minY;
             for (int i = 1; i < n; i++)
             {
@@ -49,13 +49,13 @@ namespace PCG.Core
             if (span < 1.0) span = 1.0;
             double midX = (minX + maxX) * 0.5, midY = (minY + maxY) * 0.5;
 
-            // Süper üçgen köşeleri; noktalardan çok uzakta olmalı ki sonucu etkilemesin
+            // Super triangle corners; far enough from the points not to affect the result
             var sx = new double[] { midX - 20.0 * span, midX, midX + 20.0 * span };
             var sy = new double[] { midY - 20.0 * span, midY + 20.0 * span, midY - 20.0 * span };
 
             var tris = new List<Tri> { Oriented(n, n + 1, n + 2, points, sx, sy, n) };
 
-            var polygon = new List<long>();   // delik sınırındaki kenarlar (paketlenmiş)
+            var polygon = new List<long>();   // edges on the border of the hole (packed)
             var bad = new List<int>();
 
             for (int p = 0; p < n; p++)
@@ -67,9 +67,9 @@ namespace PCG.Core
                     if (InCircumcircle(tris[t], points, sx, sy, n, points[p].X, points[p].Y))
                         bad.Add(t);
 
-                if (bad.Count == 0) continue;   // sayısal uç durum: noktayı atla
+                if (bad.Count == 0) continue;   // numerical edge case: skip the point
 
-                // Delikteki kenarlardan yalnızca bir kez görünenler sınırı oluşturur
+                // Edges of the hole that appear only once form its border
                 for (int i = 0; i < bad.Count; i++)
                 {
                     Tri t = tris[bad[i]];
@@ -88,7 +88,7 @@ namespace PCG.Core
                 }
             }
 
-            // Süper üçgenin köşelerine değen üçgenler atılır
+            // Drop the triangles that touch a corner of the super triangle
             var seen = new HashSet<long>();
             for (int t = 0; t < tris.Count; t++)
             {
@@ -99,7 +99,7 @@ namespace PCG.Core
                 Collect(result, seen, points, tri.C, tri.A);
             }
 
-            // Sabit sıra: üçgen listesinin sırası algoritma detayı, dışarıya sızmasın
+            // Fixed order: the order of the triangle list is a detail that must not leak out
             result.Sort(delegate (Edge x, Edge y)
             {
                 if (x.A != y.A) return x.A.CompareTo(y.A);
@@ -116,7 +116,7 @@ namespace PCG.Core
             result.Add(new Edge(lo, hi, DungeonGenerator.Manhattan(pts[lo], pts[hi])));
         }
 
-        /// <summary>Kenarı listeye ekler; zaten varsa çıkarır (iki üçgenin paylaştığı kenar sınır değildir).</summary>
+        /// <summary>Adds the edge, or removes it if already there (an edge shared by two triangles is not border).</summary>
         private static void ToggleEdge(List<long> polygon, int a, int b)
         {
             int lo = a < b ? a : b, hi = a < b ? b : a;
@@ -128,7 +128,7 @@ namespace PCG.Core
         private static double PX(int i, IList<Cell> pts, double[] sx, int n) { return i < n ? pts[i].X : sx[i - n]; }
         private static double PY(int i, IList<Cell> pts, double[] sy, int n) { return i < n ? pts[i].Y : sy[i - n]; }
 
-        /// <summary>Üçgeni saat yönünün tersine çevirir: çevrel çember testi buna bağlı.</summary>
+        /// <summary>Makes the triangle counter-clockwise: the circumcircle test depends on it.</summary>
         private static Tri Oriented(int a, int b, int c, IList<Cell> pts, double[] sx, double[] sy, int n)
         {
             double ax = PX(a, pts, sx, n), ay = PY(a, pts, sy, n);
@@ -138,7 +138,7 @@ namespace PCG.Core
             return cross < 0.0 ? new Tri(a, c, b) : new Tri(a, b, c);
         }
 
-        /// <summary>Nokta üçgenin çevrel çemberinin içinde mi (üçgen saat yönünün tersi olmalı).</summary>
+        /// <summary>Is the point inside the triangle's circumcircle? The triangle must be counter-clockwise.</summary>
         private static bool InCircumcircle(Tri t, IList<Cell> pts, double[] sx, double[] sy, int n, double px, double py)
         {
             double adx = PX(t.A, pts, sx, n) - px, ady = PY(t.A, pts, sy, n) - py;

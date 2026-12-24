@@ -2,13 +2,13 @@ using PCG.Core;
 using UnityEngine;
 
 /// <summary>
-/// Bir pipeline adımını 2B üstten görünüm olarak doku üzerine çizer.
+/// Draws one pipeline step on a texture as a 2D top view.
 ///
-/// Neden doku: aynı kod hem çalışma anı görselleştiriciyi (Aşama 1.5) hem de
-/// PNG dışa aktarımını (Aşama 1.6 galeri ve doğrulama görselleri) besliyor.
-/// GL/LineRenderer için ayrıca ekran yakalamak gerekirdi.
+/// Why a texture: the same code serves both the runtime step viewer and the PNG
+/// export (gallery and validation images).
+/// GL/LineRenderer would also need a screen capture.
 ///
-/// Grid ile doku aynı yönde: ikisinde de y=0 altta, bu yüzden çevirme yok.
+/// Grid and texture point the same way: y=0 is at the bottom in both, so nothing is flipped.
 /// </summary>
 public static class DungeonMapTexture
 {
@@ -17,34 +17,34 @@ public static class DungeonMapTexture
     static readonly Color32 CorridorCol = new Color32(92, 92, 100, 255);
     static readonly Color32 WallCol = new Color32(46, 49, 58, 255);
 
-    static readonly Color32 CandidateCol = new Color32(225, 228, 235, 150);  // Delaunay: ince, soluk
-    static readonly Color32 MstCol = new Color32(70, 205, 120, 255);         // MST: kalın yeşil
-    static readonly Color32 LoopCol = new Color32(235, 150, 40, 255);        // döngü: turuncu
+    static readonly Color32 CandidateCol = new Color32(225, 228, 235, 150);  // Delaunay: thin, faint
+    static readonly Color32 MstCol = new Color32(70, 205, 120, 255);         // MST: thick green
+    static readonly Color32 LoopCol = new Color32(235, 150, 40, 255);        // loop: orange
 
     static readonly Color32 StartCol = new Color32(70, 230, 110, 255);
     static readonly Color32 BossCol = new Color32(235, 70, 70, 255);
     static readonly Color32 TreasureCol = new Color32(240, 205, 60, 255);
 
-    // Her şeyin rengi AYRIK olmalı: önce kırmızı üç ayrı şey demekti (Boss odası,
-    // kapı, düşman), sarı iki şey (hazine, ödül), yeşil iki şey (Start, çıkış).
-    // Haritaya bakan biri kırmızı hücrenin kapı mı düşman mı olduğunu anlayamıyordu.
-    // Dört renk yeter; ayrımı ŞEKİL yapıyor. Dokuz ayrı renk kullanınca harita
-    // karışıyordu ve hangi noktanın ne olduğu akılda kalmıyordu.
-    //   kare   = oda işareti (başlangıç, boss, hazine)
-    //   daire  = alınabilir şey (anahtar, ödül)
-    //   üçgen  = düşman
-    //   çubuk  = kapı (yolu kesen şey)
-    //   halka  = çıkış
-    //   artı   = sen
-    static readonly Color32 EnemyCol = new Color32(235, 75, 75, 255);      // kırmızı
-    static readonly Color32 RewardCol = new Color32(240, 205, 60, 255);    // sarı
-    static readonly Color32 ExitCol = new Color32(70, 230, 110, 255);      // yeşil
-    static readonly Color32 KeyCol = new Color32(90, 170, 245, 255);       // mavi
-    static readonly Color32 DoorCol = new Color32(90, 170, 245, 255);      // mavi (anahtarla çift)
+    // Marks must be DISTINCT: red used to mean three things (Boss room, door, enemy),
+    // yellow two (treasure, reward) and green two (Start, exit).
+    // Nobody could tell whether a red cell was a door or an enemy.
+    // Four colours are enough; SHAPE makes the difference. Nine separate colours made the
+    // map messy, and it was hard to remember which dot was what.
+    //   square   = room marker (start, boss, treasure)
+    //   circle   = something to pick up (key, reward)
+    //   triangle = enemy
+    //   bar      = door (blocks the way)
+    //   ring     = exit
+    //   plus     = you
+    static readonly Color32 EnemyCol = new Color32(235, 75, 75, 255);      // red
+    static readonly Color32 RewardCol = new Color32(240, 205, 60, 255);    // yellow
+    static readonly Color32 ExitCol = new Color32(70, 230, 110, 255);      // green
+    static readonly Color32 KeyCol = new Color32(90, 170, 245, 255);       // blue
+    static readonly Color32 DoorCol = new Color32(90, 170, 245, 255);      // blue (pairs with the key)
 
     /// <summary>
-    /// Adımı yeni bir dokuya çizer. Çağıran eskisini Destroy etmeli.
-    /// targetPixels: uzun kenarın yaklaşık piksel boyu.
+    /// Draws the step on a new texture. The caller must Destroy the old one.
+    /// targetPixels: approximate size of the longer side in pixels.
     /// </summary>
     public static Texture2D Render(DungeonStep step, int gridW, int gridH, int targetPixels)
     {
@@ -52,10 +52,10 @@ public static class DungeonMapTexture
     }
 
     /// <summary>
-    /// Bölge katmanıyla çizim.
-    ///   regions == null      : normal görünüm
-    ///   focusRegion &lt; 0    : her bölge ayrı renk (bölge ID görselleştirmesi)
-    ///   focusRegion &gt;= 0   : o bölge normal, kopan parçalar kırmızı (doğrulama demosu)
+    /// Drawing with a region layer.
+    ///   regions == null      : normal view
+    ///   focusRegion &lt; 0    : each region in its own colour (region view)
+    ///   focusRegion &gt;= 0   : that region normal, cut-off parts red (validation demo)
     /// </summary>
     public static Texture2D Render(DungeonStep step, int gridW, int gridH, int targetPixels,
                                    int[,] regions, int focusRegion)
@@ -64,11 +64,11 @@ public static class DungeonMapTexture
     }
 
     /// <summary>
-    /// showGraph: Delaunay/MST/döngü çizgileri. Aşama görselleştiricide açık (orada
-    ///   anlatılan şey graf), dışa aktarılan galeri/demo görsellerinde kapalı — orada
-    ///   konu bitmiş zindan, çizgiler haritayı okunmaz hale getiriyordu.
-    /// crop: boş kenarları atar. Haritaların kaplaması ~%19, yani çerçevenin çoğu
-    ///   siyahtı; kırpınca aynı piksel bütçesine çok daha büyük zindan sığıyor.
+    /// showGraph: Delaunay/MST/loop lines. On in the step viewer, where the graph is the
+    ///   subject; off in exported gallery and demo images, where the finished dungeon is
+    ///   the subject and the lines made the map unreadable.
+    /// crop: drops empty borders. Maps cover about 19% of the grid, so most of the frame was
+    ///   black; cropping fits a much larger dungeon into the same number of pixels.
     /// </summary>
     public static Texture2D Render(DungeonStep step, int gridW, int gridH, int targetPixels,
                                    int[,] regions, int focusRegion, bool showGraph, bool crop)
@@ -77,8 +77,8 @@ public static class DungeonMapTexture
     }
 
     /// <summary>
-    /// showRoomIds: her odanın merkezine görev grafındaki düğüm numarasını yazar.
-    /// "Graf ↔ harita" görselinin asıl anlamı bu — soldaki düğüm 5, sağdaki oda 5.
+    /// showRoomIds: writes the mission graph node number in the middle of each room.
+    /// This is the point of the "graph ↔ map" image: node 5 on the left, room 5 on the right.
     /// </summary>
     public static Texture2D Render(DungeonStep step, int gridW, int gridH, int targetPixels,
                                    int[,] regions, int focusRegion, bool showGraph, bool crop,
@@ -87,21 +87,21 @@ public static class DungeonMapTexture
         int cx0 = 0, cy0 = 0, cw = gridW, ch = gridH;
         if (crop) Bounds(step, gridW, gridH, out cx0, out cy0, out cw, out ch);
 
-        // Ölçek kırpılmış alana göre, çizim tam grid üzerine: böylece yardımcıların
-        // koordinat hesabı değişmiyor, kırpma en sonda piksel kopyasıyla yapılıyor.
+        // Scale follows the cropped area, drawing uses the full grid: helpers keep their
+        // coordinate maths, and cropping is a pixel copy at the very end.
         int scale = Mathf.Max(2, targetPixels / Mathf.Max(cw, ch));
         int w = gridW * scale, h = gridH * scale;
 
         var px = new Color32[w * h];
         for (int i = 0; i < px.Length; i++) px[i] = Bg;
 
-        // Oda dikdörtgenleri önce: odalar artık 1. adımda zaten kazılı oluyor, ama
-        // Tiles'ı boş gelen bir adım eklenirse oda şekilleri yine de görünsün.
+        // Room rectangles first: rooms are already carved in step 1, but if a step with
+        // empty Tiles is ever added, room shapes should still show.
         DrawRoomRects(px, w, step, gridW, gridH, scale);
         DrawTiles(px, w, step, gridW, gridH, scale);
         if (regions != null) DrawRegions(px, w, step, gridW, gridH, scale, regions, focusRegion);
 
-        // Sıra önemli: adaylar en altta, MST üstünde, döngüler en üstte
+        // Order matters: candidates at the bottom, MST above, loops on top
         if (showGraph)
         {
             DrawEdges(px, w, h, step.Candidate, step, scale, CandidateCol, 1);
@@ -109,8 +109,8 @@ public static class DungeonMapTexture
             DrawEdges(px, w, h, step.Loop, step, scale, LoopCol, 2);
         }
 
-        // Oda işaretleri ÖNCE: çıkış ile Boss odası işareti aynı hücrede duruyor ve
-        // kırmızı kare yeşil halkanın üstüne binip çıkışı görünmez yapıyordu.
+        // Room markers FIRST: the exit and the Boss marker share a cell, and the red
+        // square used to cover the green ring and hide the exit.
         DrawRoomMarkers(px, w, h, step, scale);
         DrawSpawns(px, w, h, step, scale);
         if (showRoomIds) DrawRoomIds(px, w, h, step, scale);
@@ -118,14 +118,14 @@ public static class DungeonMapTexture
         if (crop) { px = Crop(px, w, h, cx0 * scale, cy0 * scale, cw * scale, ch * scale); w = cw * scale; h = ch * scale; }
 
         var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
-        tex.filterMode = FilterMode.Point;      // hücreler keskin kalsın, bulanıklaşmasın
+        tex.filterMode = FilterMode.Point;      // keep cells sharp, not blurred
         tex.wrapMode = TextureWrapMode.Clamp;
         tex.SetPixels32(px);
         tex.Apply();
         return tex;
     }
 
-    /// <summary>Dolu hücreleri çevreleyen kutu (1 hücre pay ile).</summary>
+    /// <summary>Box around the filled cells (with a margin of 1 cell).</summary>
     static void Bounds(DungeonStep step, int gw, int gh, out int x0, out int y0, out int w, out int h)
     {
         int minX = gw, minY = gh, maxX = -1, maxY = -1;
@@ -139,7 +139,7 @@ public static class DungeonMapTexture
                 if (y > maxY) maxY = y;
             }
 
-        if (maxX < 0) { x0 = 0; y0 = 0; w = gw; h = gh; return; }   // hiç dolu hücre yok
+        if (maxX < 0) { x0 = 0; y0 = 0; w = gw; h = gh; return; }   // no filled cells
 
         minX = Mathf.Max(0, minX - 1); minY = Mathf.Max(0, minY - 1);
         maxX = Mathf.Min(gw - 1, maxX + 1); maxY = Mathf.Min(gh - 1, maxY + 1);
@@ -159,8 +159,8 @@ public static class DungeonMapTexture
     }
 
     /// <summary>
-    /// Haritanın altına konan renk açıklaması. Harita tek başına okunabilmeli:
-    /// hangi noktanın anahtar, hangi hücrenin kapı olduğu dışarıdan bilinmesin.
+    /// Legend placed under the map. The map must be readable on its own:
+    /// nobody should have to know beforehand which dot is a key and which cell is a door.
     /// </summary>
     public static Texture2D RenderLegend(int width, int height)
     {
@@ -218,8 +218,8 @@ public static class DungeonMapTexture
                     case Tile.Floor: c = FloorCol; break;
                     case Tile.Corridor: c = CorridorCol; break;
                     case Tile.Wall: c = WallCol; break;
-                    // Door koridor rengiyle dolar: yol kesintisiz görünsün. Kapının
-                    // kendisi diğer her şey gibi düz bir nokta olarak çiziliyor.
+                    // A door is filled with the corridor colour so the way looks unbroken. The door
+                    // itself is drawn as a mark, like everything else.
                     case Tile.Door: c = CorridorCol; break;
                     default: continue;
                 }
@@ -227,7 +227,7 @@ public static class DungeonMapTexture
             }
     }
 
-    static readonly Color32 BrokenCol = new Color32(205, 55, 55, 255);   // kopan parça
+    static readonly Color32 BrokenCol = new Color32(205, 55, 55, 255);   // cut-off part
 
     static void DrawRegions(Color32[] px, int w, DungeonStep step, int gw, int gh, int scale,
                             int[,] regions, int focusRegion)
@@ -236,18 +236,18 @@ public static class DungeonMapTexture
             for (int gy = 0; gy < gh; gy++)
             {
                 int id = regions[gx, gy];
-                if (id < 0) continue;                       // yürünemez hücre
+                if (id < 0) continue;                       // not walkable
 
                 if (focusRegion >= 0)
                 {
-                    if (id == focusRegion) continue;        // ana bölge olduğu gibi kalsın
+                    if (id == focusRegion) continue;        // leave the main region as it is
                     FillCell(px, w, gx, gy, scale, BrokenCol);
                 }
                 else FillCell(px, w, gx, gy, scale, RegionColor(id));
             }
     }
 
-    /// <summary>Bölge başına ayrışık renk: altın oran adımıyla ton seçilir, komşular karışmaz.</summary>
+    /// <summary>A distinct colour per region: hues step by the golden ratio, so neighbours do not look alike.</summary>
     static Color32 RegionColor(int id)
     {
         float hue = (id * 0.6180339887f) % 1f;
@@ -302,7 +302,7 @@ public static class DungeonMapTexture
         }
     }
 
-    /// <summary>Oda numaraları: graftaki düğüm numarasıyla aynı.</summary>
+    /// <summary>Room numbers: the same as the node numbers in the graph.</summary>
     static void DrawRoomIds(Color32[] px, int w, int h, DungeonStep step, int scale)
     {
         for (int i = 0; i < step.Rooms.Count; i++)
@@ -339,14 +339,14 @@ public static class DungeonMapTexture
                 case SpawnKind.Enemy: Triangle(px, w, h, mx, my, mr, c); break;
                 case SpawnKind.Door: Bar(px, w, h, mx, my, mr, c); break;
                 case SpawnKind.Exit: Ring(px, w, h, mx, my, mr, c); break;
-                default: Disc(px, w, h, mx, my, mr, c); break;      // anahtar, ödül
+                default: Disc(px, w, h, mx, my, mr, c); break;      // key, reward
             }
         }
     }
 
     static int Mid(int gridCoord, int scale) { return gridCoord * scale + scale / 2; }
 
-    /// <summary>Tüm işaretler aynı boyda; ayrımı şekil yapıyor.</summary>
+    /// <summary>All marks are the same size; shape makes the difference.</summary>
     static int MarkerRadius(int scale) { return Mathf.Max(3, scale * 2 / 3); }
 
     static void Put(Color32[] px, int w, int h, int x, int y, Color32 c)
@@ -361,7 +361,7 @@ public static class DungeonMapTexture
             for (int y = cy - r; y <= cy + r; y++) Put(px, w, h, x, y, c);
     }
 
-    /// <summary>İçi boş kare: çıkış.</summary>
+    /// <summary>Hollow square: exit.</summary>
     static void Ring(Color32[] px, int w, int h, int cx, int cy, int r, Color32 c)
     {
         for (int x = cx - r; x <= cx + r; x++)
@@ -372,7 +372,7 @@ public static class DungeonMapTexture
             }
     }
 
-    /// <summary>Yukarı bakan üçgen: düşman.</summary>
+    /// <summary>Triangle pointing up: enemy.</summary>
     static void Triangle(Color32[] px, int w, int h, int cx, int cy, int r, Color32 c)
     {
         for (int row = 0; row <= 2 * r; row++)
@@ -383,7 +383,7 @@ public static class DungeonMapTexture
         }
     }
 
-    /// <summary>Yolu kesen kısa çubuk: kapı.</summary>
+    /// <summary>Short bar across the way: door.</summary>
     static void Bar(Color32[] px, int w, int h, int cx, int cy, int r, Color32 c)
     {
         for (int x = cx - r - 1; x <= cx + r + 1; x++)
@@ -402,7 +402,7 @@ public static class DungeonMapTexture
             }
     }
 
-    /// <summary>Bresenham; kalınlık için her noktada küçük bir kare basılır.</summary>
+    /// <summary>Bresenham; a small square is stamped at each point for thickness.</summary>
     static void Line(Color32[] px, int w, int h, int x0, int y0, int x1, int y1, Color32 c, int thickness)
     {
         int dx = Mathf.Abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
@@ -426,7 +426,7 @@ public static class DungeonMapTexture
             for (int y = cy - half; y <= cy - half + t - 1; y++)
             {
                 if (x < 0 || y < 0 || x >= w || y >= h) continue;
-                // Soluk renkleri üstüne bindir: aday kenarlar zemini tamamen ezmesin
+                // Blend faint colours on top, so candidate edges do not hide the floor
                 if (c.a < 255)
                 {
                     int i = y * w + x;

@@ -3,23 +3,23 @@ using System.Collections.Generic;
 namespace PCG.Core
 {
     /// <summary>
-    /// Görev grafının düğümlerini haritaya oda olarak yerleştirir (saf C#).
+    /// Places the nodes of the mission graph on the map as rooms (plain C#).
     ///
-    /// Classic modda önce odalar rastgele atılır, sonra komşular bağlanır — yapı
-    /// yerleşimin yan ürünüdür. Burada ters: yapı belli, odalar ona göre konulur.
+    /// Classic mode scatters rooms at random first and then connects neighbours, so structure
+    /// is a side effect of placement. Here the structure is known and rooms are placed to fit it.
     ///
-    /// Yöntem: Start'tan BFS derinliği sütunu, sütun içindeki sıra satırı belirler.
-    /// Hedef noktaya en yakın boş yer spiral aramayla bulunur — hedef bir öneri,
-    /// çakışma olursa oda dışarı doğru kaydırılır. Böylece komşu düğümler komşu
-    /// odalara düşer ve koridorlar kısa kalır.
+    /// Method: BFS depth from Start gives the column, the order within the column gives the row.
+    /// A spiral search finds the free spot nearest the target. The target is a suggestion:
+    /// if it overlaps, the room moves outwards. Neighbouring nodes end up in neighbouring
+    /// rooms and corridors stay short.
     ///
-    /// Oda i = düğüm i. Bu eşleme her yerde geçerli, bozulmamalı.
+    /// Room i = node i. This holds everywhere and must stay that way.
     /// </summary>
     public static class MissionLayout
     {
         /// <summary>
-        /// Grafı d'ye oda olarak yazar. Hepsi yerleştirilemezse false döner —
-        /// çağıran yeni bir denemeye geçer.
+        /// Writes the graph into d as rooms. Returns false if they do not all fit,
+        /// and the caller moves on to a new attempt.
         /// </summary>
         public static bool Place(Dungeon d, MissionGraph g, GeneratorConfig cfg, Rng rng)
         {
@@ -29,7 +29,7 @@ namespace PCG.Core
             int maxDepth = 0;
             for (int i = 0; i < n; i++) if (depth[i] > maxDepth) maxDepth = depth[i];
 
-            // Sütun içindeki sıralar
+            // Rows within the column
             var rowOf = new int[n];
             var perDepth = new int[maxDepth + 1];
             int maxRow = 0;
@@ -64,7 +64,7 @@ namespace PCG.Core
             return true;
         }
 
-        /// <summary>Start'tan BFS derinliği; kopuk düğüm olursa 0 sayılır.</summary>
+        /// <summary>BFS depth from Start; a disconnected node counts as 0.</summary>
         static int[] Depths(MissionGraph g, int n)
         {
             var depth = new int[n];
@@ -90,8 +90,8 @@ namespace PCG.Core
         }
 
         /// <summary>
-        /// Hedefin etrafında genişleyen kare halkalar tarayarak ilk uygun yeri bulur.
-        /// Deterministik: halka halka, her halkada sabit sırayla.
+        /// Finds the first free spot by scanning growing square rings around the target.
+        /// Deterministic: ring by ring, in a fixed order within each ring.
         /// </summary>
         static Room PlaceNear(Dungeon d, GeneratorConfig cfg, int cx, int cy, int w, int h)
         {
@@ -100,8 +100,8 @@ namespace PCG.Core
             for (int ring = 0; ring < maxRing; ring++)
                 for (int dy = -ring; dy <= ring; dy++)
                 {
-                    // Yalnızca halkanın çevresi. Kareyi gezip içini atlamak O(r^3)
-                    // ediyordu ve üretimi Classic'in dört katına çıkarıyordu.
+                    // Only the outline of the ring. Walking the whole square and skipping the inside
+                    // was O(r^3) and made generation four times slower than Classic.
                     bool edgeRow = (dy == -ring || dy == ring);
                     int stepX = (ring == 0 || edgeRow) ? 1 : 2 * ring;
 
