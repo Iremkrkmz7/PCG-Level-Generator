@@ -5,7 +5,9 @@
 İstediğin zorluk ve yapıda zindan üreten, sonra haritayı bir yapay zekâ oyuncuya test ettiren
 Unity projesi.
 
-![Oyundaki zindan](Screenshots/dungeon-game.png)
+![Bot anahtarı alıyor, kapıdan geçiyor ve çıkışa varıyor](Screenshots/bot-plays.gif)
+
+*Bot (mavi) anahtarı alıp çıkışa varıyor. Yaklaşık iki kat hızlı gösteriliyor.*
 
 - **Zorluğu seç, ona uyan harita gelsin.** Sistem adaylar üretir, her birini on bot oynar, isteğe en yakın olan açılır.
 - **Her harita bitirilebilir.** Doğrulayıcı bozuk haritaları eler; bot 4000 haritada bitirilemeyen harita bulmadı.
@@ -71,6 +73,8 @@ Panelde zorluk, oda sayısı, kestirme ve düzlük kaydırıcıları var. **Find
 40 aday dener ve uyanı bulunca durur. Zorluk tahmin edilmez, ölçülür: farklı hızlardaki 10 bottan 8'i
 yakalanırsa haritanın zorluğu %80'dir.
 
+![%80 isteniyor, ölçülen zorluğu %80 olan harita açılıyor](Screenshots/find-a-map.gif)
+
 Grafik, üreticinin neler verebildiğini gösteriyor. Her kutu, o düzlük ve zorluktaki harita sayısı;
 iki tarafta da 1000 harita var:
 
@@ -95,6 +99,8 @@ sade küplerle görünür. Resimlerdeki görünüm için:
 1. GlassOfCoins'in ücretsiz [Low Poly Free Dungeon Pack](https://assetstore.unity.com/packages/3d/environments/dungeons/low-poly-free-dungeon-pack-191979) paketini al.
 2. `Assets/DungeonAssetPack` klasöründe duracak şekilde içe aktar.
 3. **Tools → PCG → Set Up Dungeon Theme** komutunu çalıştır.
+
+![Modellerle zindan](Screenshots/dungeon-game.png)
 
 Testler: **Window → General → Test Runner → EditMode**.
 

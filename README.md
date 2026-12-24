@@ -5,7 +5,9 @@
 A Unity dungeon generator that builds a map to the difficulty and structure you ask for,
 then has an AI player test it.
 
-![The dungeon in the game](Screenshots/dungeon-game.png)
+![The bot takes the key, passes the door and reaches the exit](Screenshots/bot-plays.gif)
+
+*The bot (blue) takes the key and reaches the exit. Shown at about twice the speed.*
 
 - **Pick a difficulty, get a map that matches.** The generator makes candidates, ten bots play each one, and the closest match opens.
 - **Every map can be finished.** A validator rejects broken maps, and the bot found no unfinishable map in 4000.
@@ -71,6 +73,8 @@ The panel has sliders for difficulty, rooms, shortcuts and linearity. **Find a m
 tries up to 40 candidates and stops as soon as one matches. Difficulty is measured, not guessed:
 if 8 of 10 bots of different speeds are caught, the map is 80% hard.
 
+![Asking for 80% and getting a map measured at 80%](Screenshots/find-a-map.gif)
+
 The chart shows what the generator can produce. Each box counts maps with that linearity and
 difficulty, 1000 maps on each side:
 
@@ -95,6 +99,8 @@ The game works without them, using plain cubes. For the look in the screenshots:
 1. Get the free [Low Poly Free Dungeon Pack](https://assetstore.unity.com/packages/3d/environments/dungeons/low-poly-free-dungeon-pack-191979) by GlassOfCoins.
 2. Import it so that it sits in `Assets/DungeonAssetPack`.
 3. Run **Tools → PCG → Set Up Dungeon Theme**.
+
+![The dungeon with the models](Screenshots/dungeon-game.png)
 
 Tests: **Window → General → Test Runner → EditMode**.
 
